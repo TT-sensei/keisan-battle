@@ -57,7 +57,7 @@
   <div class="b-topbar"><button id="back" class="plain" type="button">← クエスト選択</button><b id="stage">STAGE 01</b><span id="battle-unit" class="b-unit"></span></div>
   <div class="b-main" id="b-main">
     <aside class="col col-player" id="player-col">
-      <div class="fighter-img-wrap"><img id="player-img" class="fighter-img" alt=""><span id="player-fallback" class="fighter-fallback hidden">⚔️</span></div>
+      <div class="fighter-img-wrap"><img id="player-img" class="fighter-img" alt=""><img id="partner-img" class="partner-fighter hidden" decoding="async" alt=""><span id="player-fallback" class="fighter-fallback hidden">⚔️</span></div>
       <div class="fighter-info">
         <div class="fighter-name"><b id="player-name">リク</b><small id="player-level">レベル 1</small></div>
         <div id="partner-line" class="partner-line"></div>
@@ -112,6 +112,7 @@
 <section id="dex" class="screen dex-screen hidden">
   <div class="dex-top"><button id="dex-back" class="plain" type="button">← クエスト選択</button><b class="dex-title">📖 モンスター図鑑</b><span id="dex-progress">登録 0 / 336 体</span></div>
   <div class="dex-banner-wrap"><img id="dex-banner" class="dex-banner" loading="lazy" decoding="async" alt="あつまったナビキャラたち"></div>
+  <p class="dex-note">登録したナビアンは「相棒にする」で、いっしょに戦う相棒にできるよ。進化はきずながたまってからだよ。まだ登録していない子は、バトルでたおして登録しよう。</p>
   <div class="dex-head"><div class="seg" id="dex-tabs"><button data-dex="all" type="button">すべて</button><button data-dex="zako" class="selected" type="button">通常</button><button data-dex="evo" type="button">エボル</button><button data-dex="last" type="button">ラスエボ</button><button data-dex="boss" type="button">ボス</button></div></div>
   <div id="dex-grid" class="dex-grid"></div>
 </section>

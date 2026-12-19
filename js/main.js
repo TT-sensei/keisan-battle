@@ -3,7 +3,7 @@
 import { OPERATIONS, UNIT_BY_ID } from "./data/units.js";
 import { generateQuestion, questionHints } from "./engine/question-generator.js";
 import { Battle } from "./game/battle.js";
-import { CHARACTERS, BACKGROUNDS, MONSTER_LIST, MONSTER_BY_ID, ATTRIBUTES, EVOLUTION, STAGE_LABELS, STAGE_ATTACK, attributeOf, isStrongAgainst, partnerForm, poseImg, GROUP_SCENES, HERO_IMAGE } from "./data/monsters.js";
+import { CHARACTERS, BACKGROUNDS, MONSTER_LIST, MONSTER_BY_ID, ATTRIBUTES, EVOLUTION, STAGE_LABELS, STAGE_ATTACK, attributeOf, baseIdOf, isStrongAgainst, partnerForm, poseImg, GROUP_SCENES, HERO_IMAGE } from "./data/monsters.js";
 import { startFurigana, stopFurigana } from "./furigana.js";
 import { classifyMistake, MISTAKE_TYPE_LABELS } from "./engine/mistake-types.js";
 
@@ -69,12 +69,14 @@ save.dex = save.dex && typeof save.dex === "object" ? save.dex : {};
 if (typeof save.overcomeCount !== "number" || !(save.overcomeCount >= 0)) save.overcomeCount = 0;
 // 相棒ナビアン（旧セーブにはない項目。未選択でも壊れず、入口で選べる）
 save.partners = save.partners && typeof save.partners === "object" && !Array.isArray(save.partners) ? save.partners : {};
+// 相棒のキーは系統の通常ID。ボスは進化系統がないので、ボス自身のIDで持つ
+function isPartnerKey(id) { return !!EVOLUTION[id] || !!(MONSTER_BY_ID[id] && MONSTER_BY_ID[id].set === "boss"); }
 for (const id of Object.keys(save.partners)) {
-  if (!EVOLUTION[id]) { delete save.partners[id]; continue; }
+  if (!isPartnerKey(id)) { delete save.partners[id]; continue; }
   const p = save.partners[id] || {};
   save.partners[id] = { bond: Math.max(0, Number(p.bond) || 0), stage: Math.max(0, Math.min(2, Number(p.stage) || 0)) };
 }
-if (!EVOLUTION[save.partnerId]) save.partnerId = null;
+if (!isPartnerKey(save.partnerId)) save.partnerId = null;
 
 const LEVEL_CAP = 20;
 const xpStart = L => 25 * L * (L - 1);
@@ -108,17 +110,41 @@ const PARTNER_STAGE_HP_FACTOR = [1, 1.3, 1.6];
 // ===== 相棒ナビアン（きずな経験値で進化する） =====
 const EVO_BOND = [30, 100]; // 通常→エボル 30、累計100でラスエボ
 function partnerState() {
-  if (!save.partnerId || !EVOLUTION[save.partnerId]) return null;
+  if (!save.partnerId || !isPartnerKey(save.partnerId)) return null;
   if (!save.partners[save.partnerId]) save.partners[save.partnerId] = { bond: 0, stage: 0 };
   return save.partners[save.partnerId];
 }
 function partnerInfo() {
   const st = partnerState();
   if (!st) return null;
-  const form = partnerForm(save.partnerId, st.stage);
-  return { baseId: save.partnerId, bond: st.bond, stage: st.stage, form, attr: attributeOf(save.partnerId),
-    attack: STAGE_ATTACK[st.stage], nextBond: st.stage < 2 ? EVO_BOND[st.stage] : null,
-    canEvolve: st.stage < 2 && st.bond >= EVO_BOND[st.stage] };
+  // ボスは進化しない代わりに、ラスエボと同じ強さ（こうげき4）で戦う。きずなはたまる
+  const isBoss = !EVOLUTION[save.partnerId];
+  const stage = isBoss ? 2 : st.stage;
+  const form = partnerForm(save.partnerId, stage);
+  return { baseId: save.partnerId, bond: st.bond, stage, isBoss, form, attr: attributeOf(save.partnerId),
+    stageLabel: isBoss ? "ボス" : STAGE_LABELS[stage],
+    attack: STAGE_ATTACK[stage], nextBond: !isBoss && stage < 2 ? EVO_BOND[stage] : null,
+    canEvolve: !isBoss && stage < 2 && st.bond >= EVO_BOND[stage] };
+}
+// 図鑑から相棒にする。進化形・ラスエボの姿で登録済みなら、その段階から始める。
+// きずなは系統で共有し、前の相棒のきずなも消えない
+function setPartnerFromDex(m) {
+  if (!m || !(save.dex[m.id] > 0)) return false;
+  if (m.set === "boss") {
+    save.partnerId = m.id;
+    if (!save.partners[m.id]) save.partners[m.id] = { bond: 0, stage: 2 };
+  } else {
+    const base = baseIdOf(m.id);
+    const formStage = m.set === "last" ? 2 : m.set === "evo" ? 1 : 0;
+    if (!save.partners[base]) save.partners[base] = { bond: 0, stage: 0 };
+    save.partners[base].stage = Math.max(save.partners[base].stage, formStage);
+    save.partnerId = base;
+  }
+  persist(); playSound("correct");
+  return true;
+}
+function isCurrentPartnerForm(m) {
+  return save.partnerId === m.id;
 }
 function attrChip(attr) {
   if (!attr || !ATTRIBUTES[attr]) return "";
@@ -162,7 +188,8 @@ function renderPartnerPanel() {
     panel.innerHTML = '<div class="partner-head"><b>🤝 相棒ナビアンを選ぼう</b><span>計算と特訓で「きずな」がたまって、エボル→ラスエボへ進化するよ。あとから替えられるよ。</span></div>'
       + '<div class="partner-cands">' + cands.map(m =>
         '<button type="button" class="partner-cand" data-partner="' + m.id + '"><img loading="lazy" decoding="async" src="' + m.img + '" alt=""><b>' + m.name + "</b>" + attrChip(attributeOf(m.id)) + "</button>").join("") + "</div>"
-      + (info ? '<button type="button" class="plain" id="partner-pick-cancel">← 相棒にもどる</button>' : "");
+      + '<div class="partner-pick-actions"><button type="button" class="plain" id="partner-pick-dex">📖 図鑑で登録した子から選ぶ</button>'
+      + (info ? '<button type="button" class="plain" id="partner-pick-cancel">← 相棒にもどる</button>' : "") + "</div>";
     panel.querySelectorAll("[data-partner]").forEach(b => {
       b.onclick = () => {
         save.partnerId = b.dataset.partner;
@@ -173,21 +200,24 @@ function renderPartnerPanel() {
     });
     const cancel = $("partner-pick-cancel");
     if (cancel) cancel.onclick = () => { partnerPicking = false; renderPartnerPanel(); };
+    $("partner-pick-dex").onclick = openDex;
     return;
   }
   const pct = info.nextBond ? Math.min(100, Math.round(info.bond / info.nextBond * 100)) : 100;
-  const nextText = info.stage >= 2 ? "ラスエボになったよ！" : info.canEvolve ? "進化できるよ！" : "つぎの進化まで あと " + (info.nextBond - info.bond);
+  const nextText = info.isBoss ? "ボスといっしょに戦うよ！" : info.stage >= 2 ? "ラスエボになったよ！" : info.canEvolve ? "進化できるよ！" : "つぎの進化まで あと " + (info.nextBond - info.bond);
   panel.innerHTML = '<div class="partner-card">'
     + '<img class="partner-img" loading="lazy" decoding="async" src="' + info.form.img + '" alt="">'
     + '<div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
-    + '<span class="partner-stage">' + STAGE_LABELS[info.stage] + "・こうげき " + info.attack + "</span></div>"
+    + '<span class="partner-stage">' + info.stageLabel + "・こうげき " + info.attack + "</span></div>"
     + '<div class="bond-bar"><i style="width:' + pct + '%"></i></div>'
     + "<small>きずな " + info.bond + (info.nextBond ? " / " + info.nextBond : "") + "　" + nextText + "</small></div>"
     + (info.canEvolve ? '<button type="button" id="partner-evolve" class="partner-evolve">✨ 進化する！</button>' : "")
-    + '<button type="button" id="partner-change" class="plain">相棒を替える</button></div>';
+    + '<span class="partner-actions"><button type="button" id="partner-change" class="plain">相棒を替える</button>'
+    + '<button type="button" id="partner-dex" class="plain">📖 図鑑から替える</button></span></div>';
   const ev = $("partner-evolve");
   if (ev) ev.onclick = evolvePartner;
   $("partner-change").onclick = () => { partnerPicking = true; renderPartnerPanel(); };
+  $("partner-dex").onclick = openDex;
 }
 function renderBondInfo(gained) {
   const box = $("bond-info");
@@ -195,7 +225,7 @@ function renderBondInfo(gained) {
   if (!box) return;
   if (!info) { box.classList.add("hidden"); box.innerHTML = ""; return; }
   box.classList.remove("hidden");
-  box.innerHTML = '<img decoding="async" src="' + info.form.img + '" alt=""><span>相棒 <b>' + info.form.name + "</b>（" + STAGE_LABELS[info.stage] + "）"
+  box.innerHTML = '<img decoding="async" src="' + info.form.img + '" alt=""><span>相棒 <b>' + info.form.name + "</b>（" + info.stageLabel + "）"
     + (gained > 0 ? "　きずな +" + gained : "") + "　きずな " + info.bond
     + (info.nextBond ? " / " + info.nextBond : "") + "</span>"
     + (info.canEvolve ? '<button type="button" id="result-evolve" class="partner-evolve">✨ 進化する！</button>' : "");
@@ -223,7 +253,7 @@ function clearedUnitCount() {
 }
 function badgeList() {
   const info = partnerInfo();
-  const stage = info ? info.stage : 0;
+  const stage = info && !info.isBoss ? info.stage : 0;
   const dexN = Object.keys(save.dex || {}).length;
   const cleared = clearedUnitCount();
   const overcome = save.overcomeCount || 0;
@@ -261,8 +291,8 @@ function renderRecord() {
     + "</div>"
     + (info
       ? '<div class="partner-card"><img class="partner-img" loading="lazy" decoding="async" src="' + info.form.img + '" alt=""><div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
-        + '<span class="partner-stage">' + STAGE_LABELS[info.stage] + "・こうげき " + info.attack + "</span></div>"
-        + "<small>きずな " + info.bond + (info.nextBond ? " / " + info.nextBond + "　つぎの進化まで あと " + Math.max(0, info.nextBond - info.bond) : "　ラスエボになったよ！") + "</small></div></div>"
+        + '<span class="partner-stage">' + info.stageLabel + "・こうげき " + info.attack + "</span></div>"
+        + "<small>きずな " + info.bond + (info.nextBond ? " / " + info.nextBond + "　つぎの進化まで あと " + Math.max(0, info.nextBond - info.bond) : info.isBoss ? "　ボスといっしょに戦うよ！" : "　ラスエボになったよ！") + "</small></div></div>"
       : '<p class="record-note">相棒ナビアンはまだ選んでいないよ。クエスト選択で選べるよ。</p>')
     + '<h3 class="record-title">バッジ</h3><div class="badge-grid">'
     + badges.map(b => '<div class="badge-cell' + (b.got ? " got" : "") + '"><span class="badge-icon">' + b.icon + "</span><b>" + b.name + "</b><small>" + b.desc + "</small></div>").join("")
@@ -564,6 +594,9 @@ function render(event) {
     showPose(event.type === "special" ? "special" : "attack", event.type === "special" ? 900 : 650);
     if (event.damage) spawnDamage("enemy", event.damage);
     animImg($("player-img"), "attacking-r");
+    // 相棒もいっしょに攻撃する
+    const pimg = $("partner-img");
+    if (pimg && !pimg.classList.contains("hidden")) animImg(pimg, event.type === "special" ? "partner-attacking-big" : "partner-attacking", event.type === "special" ? 700 : 500);
     animImg($("enemy-img"), "damaged");
     bump($("enemy-col"));
   }
@@ -573,6 +606,8 @@ function render(event) {
     if (event.damage) spawnDamage("player", event.damage);
     animImg($("enemy-img"), "attacking-l");
     animImg($("player-img"), "damaged");
+    const pimg2 = $("partner-img");
+    if (pimg2 && !pimg2.classList.contains("hidden")) animImg(pimg2, "damaged");
     bump($("player-col"));
   }
   if (event.type === "wrong") {
@@ -585,6 +620,8 @@ function render(event) {
       showPose("damage", 650);
       spawnDamage("player", event.damage);
       animImg($("player-img"), "damaged");
+      const pimg3 = $("partner-img");
+      if (pimg3 && !pimg3.classList.contains("hidden")) animImg(pimg3, "damaged");
       bump($("player-col"));
     }
   }
@@ -683,8 +720,11 @@ function start() {
   const strong = !!(pInfo && isStrongAgainst(pInfo.attr, enemy.attr));
   $("enemy-kind").innerHTML = (enemy.set === "boss" ? "ボスナビアン" : enemy.set === "last" ? "ラスエボ" : enemy.set === "evo" ? "エボル" : "ナビアン")
     + " " + attrChip(enemy.attr) + (strong ? ' <b class="strong-note">相棒の属性が強い！</b>' : "");
+  const partnerImg = $("partner-img");
+  if (pInfo && pInfo.form) { partnerImg.src = pInfo.form.img; partnerImg.classList.remove("hidden"); }
+  else { partnerImg.removeAttribute("src"); partnerImg.classList.add("hidden"); }
   $("partner-line").innerHTML = pInfo
-    ? '<img decoding="async" src="' + pInfo.form.img + '" alt=""><span>相棒 ' + pInfo.form.name + " " + attrChip(pInfo.attr) + "<br>" + STAGE_LABELS[pInfo.stage] + "・こうげき " + pInfo.attack + "</span>"
+    ? '<img decoding="async" src="' + pInfo.form.img + '" alt=""><span>相棒 ' + pInfo.form.name + " " + attrChip(pInfo.attr) + "<br>" + pInfo.stageLabel + "・こうげき " + pInfo.attack + "</span>"
     : "<span>相棒はまだ選んでいないよ</span>";
   const bg = BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)];
   $("b-main").style.backgroundImage = "url(" + bg.img + ")";
@@ -874,6 +914,18 @@ function renderDex() {
     const s = document.createElement("small");
     s.innerHTML = (m.set === "boss" ? "ボス" : m.set === "last" ? "ラスエボ" : m.set === "evo" ? "エボル" : "通常") + " " + attrChip(attributeOf(m.id)) + (n ? " ・ " + n + "回たおした" : "");
     d.append(img, b, s);
+    // 相棒にできるのは通常の姿だけ。進化はきずながたまってから（エボル・ラスエボ・ボスには出さない）
+    if (n && m.set === "zako") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const current = isCurrentPartnerForm(m);
+      btn.className = "dex-partner-btn" + (current ? " current" : "");
+      btn.textContent = current ? "🤝 相棒中" : "相棒にする";
+      btn.disabled = current;
+      btn.onclick = () => { if (setPartnerFromDex(m)) renderDex(); };
+      d.append(btn);
+      if (current) d.classList.add("is-partner");
+    }
     grid.append(d);
   });
 }
@@ -978,7 +1030,8 @@ window.addEventListener("keydown", e => {
 $("start").onclick = start;
 $("training-open").onclick = () => startTraining();
 $("training-empty-home").onclick = goHome;
-$("dex-open").onclick = () => { const banner = $("dex-banner"); if (!banner.getAttribute("src")) banner.src = GROUP_SCENES.standby; renderDex(); screen("dex"); };
+function openDex() { const banner = $("dex-banner"); if (!banner.getAttribute("src")) banner.src = GROUP_SCENES.standby; renderDex(); screen("dex"); }
+$("dex-open").onclick = openDex;
 $("dex-back").onclick = () => screen("home");
 $("record-open").onclick = () => { renderRecord(); screen("record"); };
 $("record-back").onclick = () => screen("home");
@@ -1009,6 +1062,7 @@ function guardImg(img, fallback) {
   img.addEventListener("load", () => { img.classList.remove("hidden"); if (fallback) fallback.classList.add("hidden"); });
 }
 guardImg($("player-img"), $("player-fallback"));
+guardImg($("partner-img"), null);
 guardImg($("enemy-img"), $("enemy-fallback"));
 guardImg($("hero-img"), null);
 guardImg($("dex-banner"), null);
