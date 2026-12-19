@@ -35,50 +35,60 @@ function check(unit,q){
     if(!Number.isFinite(q.answer)||!Number.isFinite(q.pairAnswer)||q.pairAnswer<=0) throw Error("分子・分母の答えが不正です");
   } else if(!Number.isFinite(q.answer)) throw Error("答えが数値ではありません");
   const c=unit.config||{};
+  const inRange=(v,min,max)=>v>=min&&v<=max;
   switch(unit.generator){
     case "addition":
       if(q.answer!==q.a+q.b) throw Error("たし算の答えが不一致");
-      if(c.carry!==undefined && carry(q.a,q.b)!==c.carry) throw Error("くり上がり条件違反");
+      if(!inRange(q.a,c.minA??1,c.maxA??9999)||!inRange(q.b,c.minB??1,c.maxB??9999)) throw Error("たし算の数の範囲が不正");
+      if(c.carry!==undefined&&carry(q.a,q.b)!==c.carry) throw Error("くり上がり条件違反");
       break;
     case "subtraction":
       if(q.a<q.b||q.answer!==q.a-q.b) throw Error("ひき算の答え・大小関係が不正");
-      if(c.borrow!==undefined && borrow(q.a,q.b)!==c.borrow) throw Error("くり下がり条件違反");
+      if(!inRange(q.a,c.minA??10,c.maxA??9999)||!inRange(q.b,c.minB??1,c.maxB??9999)) throw Error("ひき算の数の範囲が不正");
+      if(c.borrow!==undefined&&borrow(q.a,q.b)!==c.borrow) throw Error("くり下がり条件違反");
       break;
     case "multiplication":
       if(q.answer!==q.a*q.b) throw Error("かけ算の答えが不一致");
+      if(!inRange(q.a,c.minA??1,c.maxA??9999)||!inRange(q.b,c.minB??1,c.maxB??9)) throw Error("かけ算の数の範囲が不正");
       break;
     case "division":
-      if(q.a%q.b!==0||q.answer!==q.a/q.b) throw Error("わり切れるわり算の答えが不正");
-      if(q.a<c.minDividend||q.a>c.maxDividend||q.b<c.minDivisor||q.b>c.maxDivisor) throw Error("わり算の数の範囲が不正");
+      if(q.b===0||q.a%q.b!==0||q.answer!==q.a/q.b) throw Error("わり切れるわり算の答えが不正");
+      if(!inRange(q.a,c.minDividend??2,c.maxDividend??9999)||!inRange(q.b,c.minDivisor??2,c.maxDivisor??9)||!inRange(q.answer,c.minQuotient??1,c.maxQuotient??9999)) throw Error("わり算の数の範囲が不正");
       break;
     case "divisionRemainder":
       if(q.a!==q.b*q.answer+q.remainder||q.remainder<1||q.remainder>=q.b) throw Error("商・あまりが不正");
+      if(!inRange(q.b,c.minDivisor??2,c.maxDivisor??9)||!inRange(q.answer,c.minQuotient??2,c.maxQuotient??9)) throw Error("商・除数の範囲が不正");
       break;
     case "missingAddend":{
-      const total=Number(q.display.match(/= (\d+)$/)?.[1]);
-      if(q.answer+q.b!==total||total>(c.maxTotal??20)) throw Error("□のたし算が不正");
+      const total=Number(q.display.match(/= (\\d+)$/)?.[1]);
+      if(q.answer+q.b!==total||q.answer<c.min||q.answer>c.max||q.b<c.min||q.b>c.max||total>(c.maxTotal??20)) throw Error("□のたし算が不正");
       break;
     }
     case "missingSubtrahend":{
-      const m=q.display.match(/^(\d+) − □ = (\d+)$/);
-      if(!m||Number(m[1])-q.answer!==Number(m[2])) throw Error("□のひき算が不正");
+      const m=q.display.match(/^(\\d+) − □ = (\\d+)$/);
+      if(!m||Number(m[1])-q.answer!==Number(m[2])||q.answer<c.minMissing||q.answer>c.maxMissing||Number(m[2])<c.minResult||Number(m[2])>c.maxResult) throw Error("□のひき算が不正");
       break;
     }
-    case "missingFactor":
-      if(q.answer*q.b!==Number(q.display.match(/= (\d+)$/)?.[1])) throw Error("□のかけ算が不正");
+    case "missingFactor":{
+      const total=Number(q.display.match(/= (\\d+)$/)?.[1]);
+      if(q.answer*q.b!==total||q.answer<c.min||q.answer>c.max||q.b<c.min||q.b>c.max) throw Error("□のかけ算が不正");
       break;
-    case "missingDivisor":
-      if(q.a/q.answer!==Number(q.display.match(/= (\d+)$/)?.[1])) throw Error("□のわり算が不正");
+    }
+    case "missingDivisor":{
+      const quotient=Number(q.display.match(/= (\\d+)$/)?.[1]);
+      if(q.a/q.answer!==quotient||q.answer<c.min||q.answer>c.max||q.answer===0) throw Error("□のわり算が不正");
       break;
+    }
     case "decimalAddition":
     case "decimalSubtraction":
     case "decimalMultiplication":
     case "decimalDivision":{
-      const m=q.display.match(/^([\d.]+)\s*([+−×÷])\s*([\d.]+)$/);
+      const m=q.display.match(/^([\\d.]+)\\s*([+−×÷])\\s*([\\d.]+)$/);
       if(!m) throw Error("小数の問題文を読み取れません");
-      const x=Number(m[1]), y=Number(m[3]);
+      const x=Number(m[1]),y=Number(m[3]);
       const expected=m[2]==="+"?x+y:m[2]==="−"?x-y:m[2]==="×"?x*y:x/y;
       if(!near(expected,q.answer)) throw Error("小数の答えと問題文が不一致");
+      if(unit.generator==="decimalSubtraction"&&q.answer<0) throw Error("小数のひき算が負の数");
       break;
     }
     case "fractionAdd":
@@ -87,7 +97,7 @@ function check(unit,q){
     case "fractionDiv":
     case "fractionMulInt":
     case "fractionDivInt":{
-      const m=q.display.match(/^(\d+)\/(\d+)\s*([+−×÷])\s*(?:(\d+)\/(\d+)|(\d+))$/);
+      const m=q.display.match(/^(\\d+)\\/(\\d+)\\s*([+−×÷])\\s*(?:(\\d+)\\/(\\d+)|(\\d+))$/);
       if(!m) throw Error("分数の問題文を読み取れません");
       const n1=+m[1],d1=+m[2],n2=m[4]?+m[4]:+m[6],d2=m[5]?+m[5]:1;
       let n,d;
@@ -95,10 +105,15 @@ function check(unit,q){
       else if(m[3]==="−"){n=n1*d2-n2*d1;d=d1*d2}
       else if(m[3]==="×"){n=n1*n2;d=d1*d2}
       else {n=n1*d2;d=d1*n2}
-      const g=gcd(n,d); n/=g; d/=g;
+      const g=gcd(n,d);n/=g;d/=g;
       if(n!==q.answer||d!==q.pairAnswer) throw Error("分数の答えが問題文と不一致");
+      if(c.sameDenominator&&d1!==d2) throw Error("同分母の条件違反");
+      if(c.sameDenominator===false&&d1===d2) throw Error("異分母の条件違反");
+      if(d1<(c.minDenominator??2)||d1>(c.maxDenominator??12)) throw Error("分母の範囲が不正");
+      if(m[4]&&(d2<(c.minDenominator??2)||d2>(c.maxDenominator??12))) throw Error("2つ目の分母の範囲が不正");
       break;
     }
+    default: throw Error("診断ルールが未設定の生成関数: "+unit.generator);
   }
 }
 function run(){
