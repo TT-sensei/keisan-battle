@@ -508,3 +508,17 @@ body.on-home .dex-screen{flex:none}
 @media (orientation:portrait){
   .partner-fighter{width:52%;height:62%}
 }
+
+/* ===== 敵を中央に・ナビキャラと同じ高さに（2026-12-19） =====
+   味方と敵の立ち位置（足もとの高さ）をそろえ、向かい合う構図にする。
+   情報カードは下端にそろえ、敵が右下に寄らないようにする。 */
+@media (orientation:landscape){
+  .col-player,.col-enemy{justify-content:flex-start}
+  .col-player .fighter-img-wrap,.col-enemy .fighter-img-wrap{flex:none;width:100%;height:min(54%,430px);align-items:flex-end}
+  .col-player .fighter-info,.col-enemy .fighter-info{margin-top:auto;width:100%}
+  .col-enemy .fighter-img{max-width:96%;max-height:80%;object-position:center bottom}
+  .col-enemy .fighter-fallback{align-self:center}
+}
+@media (orientation:portrait){
+  .col-enemy .fighter-img{object-position:center}
+}
