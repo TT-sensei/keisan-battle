@@ -15,6 +15,14 @@ function verify(unit,q){
   assert.ok(q.explanation,"explanation is present");
   assert.ok(Number.isFinite(q.answer),"answer is finite");
   switch(unit.generator){
+    case "sum": {
+      const values=q.display.match(/^(\\d+)・(\\d+)・(\\d+) の合計$/);
+      assert.ok(values,"sum display parse");
+      const nums=values.slice(1).map(Number);
+      assert.equal(q.answer,nums.reduce((total,value)=>total+value,0));
+      assert.ok(nums.every(value=>value>=(c.min??10)&&value<=(c.max??100)));
+      break;
+    }
     case "addition":
       assert.equal(q.answer,q.a+q.b);
       assert.ok(q.a>=(c.minA??1)&&q.a<=(c.maxA??9999));
