@@ -5,7 +5,7 @@ export const OPERATIONS = {
     label: "たし算",
     description: "数の大きさや、くり上がりの有無を選ぼう。",
     units: [
-      { id: "add-within-20", title: "20までのたし算", detail: "1けた＋1けた", grade: [1], level: 1, generator: "addition", config: { minA: 1, maxA: 10, minB: 1, maxB: 10 } },
+      { id: "add-within-20", title: "20までのたし算", detail: "10までの数どうしをたす", grade: [1], level: 1, generator: "addition", config: { minA: 1, maxA: 10, minB: 1, maxB: 10 } },
       { id: "add-missing-number", title: "□の数をもとめる", detail: "□＋1けた＝20までの数", grade: [1, 2], level: 2, generator: "missingAddend", config: { min: 1, max: 10, maxTotal: 20 } },
       { id: "add-two-one-no-carry", title: "2けた＋1けた（くり上がりなし）", detail: "2けたの数に1けたをたす", grade: [2], level: 2, generator: "addition", config: { minA: 10, maxA: 98, minB: 1, maxB: 9, carry: false } },
       { id: "add-two-one-carry", title: "2けた＋1けた（くり上がりあり）", detail: "一の位からくり上がる", grade: [2], level: 2, generator: "addition", config: { minA: 10, maxA: 99, minB: 1, maxB: 9, carry: true } },
