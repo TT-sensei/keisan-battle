@@ -106,12 +106,12 @@ function run(){
   const tbody=document.querySelector("#results");tbody.innerHTML="";
   let passed=0,failed=0,total=0;
   for(const unit of units){
-    let error="";
-    try{for(let i=0;i<count;i++){const q=generateQuestion(unit);check(unit,q);total++;}}
+    let error="", unitSuccess=0;
+    try{for(let i=0;i<count;i++){const q=generateQuestion(unit);check(unit,q);total++;unitSuccess++;}}
     catch(e){error=e.message||String(e);failed++;}
     if(!error)passed++;
     const tr=document.createElement("tr");
-    tr.innerHTML="<td></td><td>"+count+"回</td><td class='"+(error?"ng":"ok")+"'>"+(error?"要確認":"OK")+"</td><td></td>";
+    tr.innerHTML="<td></td><td>"+unitSuccess+"/"+count+"回</td><td class='"+(error?"ng":"ok")+"'>"+(error?"要確認":"OK")+"</td><td></td>";
     tr.children[0].textContent=unit.title;tr.children[3].textContent=error||"条件・答えを確認";
     tbody.append(tr);
   }
