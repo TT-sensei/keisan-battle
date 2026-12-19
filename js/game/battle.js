@@ -4,10 +4,12 @@ import { classifyMistake } from "../engine/mistake-types.js";
 const ATTACK_INTERVALS = { 1: 20000, 2: 26000, 3: 32000, 4: 39000, 5: 46000 };
 // 難易度は敵の攻撃間隔とダメージだけを変える。問題の数や内容は変えない。
 // 敵側の数値（ダメージ・間隔係数）は従来どおり。
+// missDamage は同じ問題で2回目以降に間違えたときの小ダメージ（適当入力の予防）。
+// 敵の攻撃ダメージの半分にして、じっくり考える子の邪魔をしない大きさにする。
 const DIFFICULTY = {
-  easy: { intervalFactor: 1.3, enemyDamage: 8 },
-  normal: { intervalFactor: 1.0, enemyDamage: 10 },
-  hard: { intervalFactor: 0.75, enemyDamage: 14 }
+  easy: { intervalFactor: 1.3, enemyDamage: 8, missDamage: 4 },
+  normal: { intervalFactor: 1.0, enemyDamage: 10, missDamage: 5 },
+  hard: { intervalFactor: 0.75, enemyDamage: 14, missDamage: 7 }
 };
 // 速く解くほどスピードボーナスが大きくなる（遅くてもペナルティはない）。
 // 最速の目安は単元レベルで変わる（大きい数の計算ほど時間がかかるため）。
@@ -58,6 +60,7 @@ export class Battle {
     this.specialGain = (this.trait === "kai" ? 34 : 25) + (this.partnerStage === 2 ? 9 : 0);
     const difficulty = DIFFICULTY[options.difficulty] || DIFFICULTY.normal;
     this.enemyDamage = difficulty.enemyDamage;
+    this.missDamage = difficulty.missDamage;
     const level = Math.max(1, Math.min(5, Number(unit.level) || 1));
     this.level = level;
     this.wrongCount = 0;
@@ -231,13 +234,25 @@ export class Battle {
       : this.wrongCount === 2
         ? { hint: this.question.stepHint || this.question.hint || null, hintLabel: "ヒント" }
         : { hint: this.question.explanation || null, hintLabel: "こたえの解説" };
+    // 1回目の間違いはダメージなし（問いかけだけ）。2回目以降は小ダメージ。
+    // 適当に入力して当てる動きを止める。HPが0になったらゲームオーバー。
+    let missDamage = 0;
+    if (this.wrongCount >= 2) {
+      missDamage = this.missDamage;
+      if (this.trait === "sora") missDamage = Math.max(1, Math.round(missDamage * 0.7)); // ソラ特性: まもり
+      this.playerHp = Math.max(0, this.playerHp - missDamage);
+    }
+    const gameOver = this.playerHp <= 0;
     this.onFeedback({
       kind: "miss",
-      text: "ちがうよ。もう一度考えてみよう！",
+      text: missDamage
+        ? "ちがうよ。 " + missDamage + " ダメージ！" + (gameOver ? " HPが0になっちゃった…" : " もう一度考えてみよう！")
+        : "ちがうよ。もう一度考えてみよう！",
       hint: staged.hint,
       hintLabel: staged.hintLabel
     });
-    this.onUpdate({ type: "wrong", battle: this.snapshot() });
+    this.onUpdate({ type: "wrong", battle: this.snapshot(), damage: missDamage });
+    if (gameOver) this.finish(false, true);
     return { accepted: true, correct: false };
   }
 
@@ -248,14 +263,13 @@ export class Battle {
     this.special = Math.max(0, this.special - 10);
     let damage = this.enemyDamage;
     if (this.trait === "sora") damage = Math.max(1, Math.round(damage * 0.7)); // ソラ特性: まもり
-    // じっくり考える子が負け確定にならないよう、敵の攻撃ではHPを1未満にしない
-    const heldOn = this.playerHp - damage < 1;
-    this.playerHp = Math.max(1, this.playerHp - damage);
-    if (this.playerHp <= 0) this.nextEnemyAttackAt = null;
+    this.playerHp = Math.max(0, this.playerHp - damage);
+    const gameOver = this.playerHp <= 0;
+    if (gameOver) this.nextEnemyAttackAt = null;
     else this.resetEnemyAttackTimer();
-    this.onFeedback({ kind: "enemy", text: "ナビアンの攻撃！ " + damage + " ダメージ" + (heldOn ? " HP1で踏ん張った！" : "") });
+    this.onFeedback({ kind: "enemy", text: "ナビアンの攻撃！ " + damage + " ダメージ" + (gameOver ? " HPが0になっちゃった…" : "") });
     this.onUpdate({ type: "cpu", battle: this.snapshot(), damage });
-    // HPが0になっても、設定した問題数までは挑戦を続ける。
+    if (gameOver) this.finish(false, true);
   }
 
   activateSpecial() {
@@ -281,14 +295,20 @@ export class Battle {
     this.clearTimers();
   }
 
-  finish(win = this.enemyHp <= 0 || (this.correct >= this.maxRounds && this.playerHp > this.enemyHp)) {
+  finish(win = this.enemyHp <= 0 || (this.correct >= this.maxRounds && this.playerHp > this.enemyHp), gameOver = false) {
     if (this.finished) return;
     this.finished = true;
     this.acceptingAnswer = false;
     this.clearTimers();
-    const accuracy = this.maxRounds ? Math.round(this.firstTryCorrect / this.maxRounds * 100) : 0;
+    // ゲームオーバー時は、そこまでに挑戦した問題数で初回正答率を出す
+    const attemptedRounds = gameOver
+      ? this.correct + (this.currentQuestionWrong ? 1 : 0)
+      : this.maxRounds;
+    const accuracy = attemptedRounds ? Math.round(this.firstTryCorrect / attemptedRounds * 100) : 0;
     this.onFinish({
       win,
+      gameOver,
+      attemptedRounds,
       correct: this.correct,
       answered: this.answered,
       firstTryCorrect: this.firstTryCorrect,

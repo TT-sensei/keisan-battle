@@ -205,8 +205,9 @@ function renderBondInfo(gained) {
 function firstTryTotals(sessions) {
   let first = 0, total = 0;
   (sessions || []).forEach(x => {
-    if (Number.isFinite(x.firstTryCorrect) && Number.isFinite(x.maxRounds) && x.maxRounds > 0) {
-      first += x.firstTryCorrect; total += x.maxRounds;
+    const rounds = Number.isFinite(x.attemptedRounds) ? x.attemptedRounds : x.maxRounds;
+    if (Number.isFinite(x.firstTryCorrect) && Number.isFinite(rounds) && rounds > 0) {
+      first += x.firstTryCorrect; total += rounds;
     } else if (Number.isFinite(x.correct) && Number.isFinite(x.answered) && x.answered > 0) {
       first += x.correct; total += x.answered;
     }
@@ -575,6 +576,13 @@ function render(event) {
     const latest = b.mistakes[b.mistakes.length - 1];
     if (latest) { storeMistake(latest); persist(); }
     shakeQuestion();
+    // 2回目以降の間違いは小ダメージ。敵の攻撃と同じ演出で分かるようにする
+    if (event.damage) {
+      showPose("damage", 650);
+      spawnDamage("player", event.damage);
+      animImg($("player-img"), "damaged");
+      bump($("player-col"));
+    }
   }
 }
 
@@ -587,13 +595,15 @@ function finish(r) {
   if (r.win && state.currentEnemy) { const id = state.currentEnemy.id; save.dex[id] = (save.dex[id] || 0) + 1; }
   save.xp += r.xp;
   if (r.win) save.wins++;
-  save.sessions.push({ mode: "battle", unitId: r.unitId, win: r.win, correct: r.correct, answered: r.answered, firstTryCorrect: r.firstTryCorrect, maxRounds: r.maxRounds, accuracy: r.accuracy, duration: r.duration, at: Date.now() });
+  save.sessions.push({ mode: "battle", unitId: r.unitId, win: r.win, gameOver: !!r.gameOver, correct: r.correct, answered: r.answered, firstTryCorrect: r.firstTryCorrect, maxRounds: r.maxRounds, attemptedRounds: r.attemptedRounds, accuracy: r.accuracy, duration: r.duration, at: Date.now() });
   persist();
   $("resulticon").textContent = r.win ? "🏆" : "💪";
-  $("resulttitle").textContent = r.win ? "クエストクリア！" : "もう少し！";
+  $("resulttitle").textContent = r.win ? "クエストクリア！" : r.gameOver ? "ゲームオーバー" : "もう少し！";
   $("resultmessage").textContent = r.win
     ? (state.currentEnemy ? ("「" + state.currentEnemy.name + "」に勝利！ 図鑑に登録したよ（" + (save.dex[state.currentEnemy.id] || 1) + "回目）。") : "ナビアンに勝利！計算の力がアップしたね。")
-    : "最後までよく挑戦したね。特訓して再挑戦しよう！";
+    : r.gameOver
+      ? "HPが0になっちゃった。でも、ここまでよくがんばったね。間違えた問題は特訓で練習できるよ。"
+      : "最後までよく挑戦したね。特訓して再挑戦しよう！";
   if (state.xpRate === 0) $("resultmessage").textContent += " この単元はもう身についているので、経験値は入らないよ。もっと上の単元に挑戦しよう！";
   else if (state.xpRate === 0.5) $("resultmessage").textContent += " この単元はレベルより易しいので、経験値は半分だよ。";
   const leveled = showLevelResult(beforeLevel);
@@ -627,6 +637,11 @@ function finish(r) {
       nextBtn.onclick = () => { state.op = opKey; state.unit = next.id; saveLast(); renderOps(); screen("home"); };
     } else nextBtn.classList.add("hidden");
   } else nextBtn.classList.add("hidden");
+  const trainingBtn = $("result-training");
+  if (save.mistakes.length) {
+    trainingBtn.classList.remove("hidden");
+    trainingBtn.onclick = () => startTraining(save.mistakes.some(m => m.unitId === r.unitId) ? [r.unitId] : undefined);
+  } else trainingBtn.classList.add("hidden");
   playSound(r.win ? "clear" : "gameover");
   if (leveled) setTimeout(() => playSound("levelup"), 500);
   const show = () => {
@@ -636,6 +651,7 @@ function finish(r) {
     }
   };
   if (r.win) { $("enemy-img").classList.add("defeated"); setTimeout(show, 950); }
+  else if (r.gameOver) setTimeout(show, 950);
   else show();
 }
 
@@ -812,6 +828,7 @@ function finishTraining() {
   $("earned").textContent = "+" + xp;
   $("bestcombo").textContent = "—";
   $("next-unit").classList.add("hidden");
+  $("result-training").classList.add("hidden");
   $("mistakes-title").textContent = "練習中の問題";
   $("mistakes").classList.toggle("hidden", !save.mistakes.length);
   $("mistakelist").innerHTML = "";
