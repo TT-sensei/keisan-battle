@@ -100,7 +100,11 @@ function persist() {
   $("hero-xpbar").style.width = (info.next ? Math.min(100, Math.round((save.xp - info.start) / (info.next - info.start) * 100)) : 100) + "%";
   updateQuestButtons();
 }
-const ENEMY_HP = { zako: 75, evo: 95, last: 120, boss: 135 };
+// 敵HPは「10問・相棒が通常のすがた」のときの基準。倒したらクリアで、問題数は目安。
+// 設定問題数に比例させ、相棒が進化しているほど敵も強くして、
+// ふつうに解いて設定問題数の前後で倒せるようにする（シミュレーションで調整済み）。
+const ENEMY_HP = { zako: 125, evo: 145, last: 165, boss: 185 };
+const PARTNER_STAGE_HP_FACTOR = [1, 1.3, 1.6];
 // ===== 相棒ナビアン（きずな経験値で進化する） =====
 const EVO_BOND = [30, 100]; // 通常→エボル 30、累計100でラスエボ
 function partnerState() {
@@ -322,7 +326,7 @@ function updateFuriToggle() { $("furi-toggle").textContent = settings.furigana ?
 
 // ===== 入口 =====
 function updateSummary() {
-  const text = UNIT_BY_ID[state.unit].title + " ・ " + settings.count + "問 ・ " + DIFF_LABELS[settings.difficulty] + " ・ " + CHARACTERS[state.char].name;
+  const text = UNIT_BY_ID[state.unit].title + " ・ " + settings.count + "問くらい ・ " + DIFF_LABELS[settings.difficulty] + " ・ " + CHARACTERS[state.char].name;
   $("summary").textContent = text;
   const dockSummary = $("dock-summary");
   if (dockSummary) dockSummary.textContent = text;
@@ -529,13 +533,13 @@ function generateUnique(unit, seen) {
 // ===== バトル進行（Battle クラスは js/game/battle.js） =====
 function render(event) {
   const b = event.battle;
-  $("round").textContent = "正解 " + b.correct + " / " + b.maxRounds;
+  $("round").textContent = "正解 " + b.correct + "問（目安 " + b.maxRounds + "問）";
   $("php").style.width = (b.playerHp / b.playerMaxHp * 100) + "%";
   $("ehp").style.width = (b.enemyHp / b.enemyMaxHp * 100) + "%";
   $("phptext").textContent = "HP " + b.playerHp + " / " + b.playerMaxHp;
   $("ehptext").textContent = "HP " + b.enemyHp + " / " + b.enemyMaxHp;
   $("combo").textContent = "🔥 COMBO " + b.combo;
-  $("progressbar").style.width = (b.correct / b.maxRounds * 100) + "%";
+  $("progressbar").style.width = Math.min(100, b.correct / b.maxRounds * 100) + "%";
   $("attack-bar").style.width = b.attackProgress + "%";
   $("attack-time").textContent = "あと " + b.attackRemaining + " 秒";
   $("attack-clock").classList.toggle("urgent", b.attackRemaining <= 4);
@@ -600,7 +604,7 @@ function finish(r) {
   $("resulticon").textContent = r.win ? "🏆" : "💪";
   $("resulttitle").textContent = r.win ? "クエストクリア！" : r.gameOver ? "ゲームオーバー" : "もう少し！";
   $("resultmessage").textContent = r.win
-    ? (state.currentEnemy ? ("「" + state.currentEnemy.name + "」に勝利！ 図鑑に登録したよ（" + (save.dex[state.currentEnemy.id] || 1) + "回目）。") : "ナビアンに勝利！計算の力がアップしたね。")
+    ? (state.currentEnemy ? ("「" + state.currentEnemy.name + "」をたおした！ 図鑑に登録したよ（" + (save.dex[state.currentEnemy.id] || 1) + "回目）。") : "ナビアンをたおした！計算の力がアップしたね。")
     : r.gameOver
       ? "HPが0になっちゃった。でも、ここまでよくがんばったね。間違えた問題は特訓で練習できるよ。"
       : "最後までよく挑戦したね。特訓して再挑戦しよう！";
@@ -608,7 +612,7 @@ function finish(r) {
   else if (state.xpRate === 0.5) $("resultmessage").textContent += " この単元はレベルより易しいので、経験値は半分だよ。";
   const leveled = showLevelResult(beforeLevel);
   renderBondInfo(bondGained);
-  $("correct").textContent = r.correct + "/" + r.maxRounds;
+  $("correct").textContent = r.correct + "/" + (Number.isFinite(r.attemptedRounds) ? r.attemptedRounds : r.maxRounds);
   $("accuracy").textContent = r.accuracy + "%";
   $("earned").textContent = "+" + r.xp;
   $("bestcombo").textContent = r.bestCombo;
@@ -694,7 +698,8 @@ function start() {
     onUpdate: render,
     onFinish: finish,
     onFeedback: f => feedback(f.hint ? f.text + " " + (f.hintLabel || "ヒント") + "：" + f.hint : f.text),
-    options: { maxRounds: settings.count, difficulty: settings.difficulty, trait: state.char, enemyMaxHp: enemy.hp, playerMaxHp: levelInfo(save.xp).maxHp, xpRate: xpRateFor(unit.level),
+    options: { maxRounds: settings.count, difficulty: settings.difficulty, trait: state.char,
+      enemyMaxHp: Math.round(enemy.hp * settings.count / 10 * PARTNER_STAGE_HP_FACTOR[pInfo ? pInfo.stage : 0]), playerMaxHp: levelInfo(save.xp).maxHp, xpRate: xpRateFor(unit.level),
       partnerStage: pInfo ? pInfo.stage : 0, partnerAttr: pInfo ? pInfo.attr : null, enemyAttr: enemy.attr, strong }
   });
   screen("battle");

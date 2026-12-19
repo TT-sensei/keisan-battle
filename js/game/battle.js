@@ -39,7 +39,9 @@ export class Battle {
     this.correct = 0; // 正解した問題数（各問題1回だけ）
     this.answered = 0; // 入力した回答の総数
     this.firstTryCorrect = 0; // 最初の回答で正解した問題数
+    this.attemptedRounds = 0; // 回答した問題数（初回正答率の分母。クリア・ゲームオーバー共通）
     this.currentQuestionWrong = false;
+    this.currentQuestionAttempted = false;
     this.mistakes = [];
     this.xp = 0;
     this.special = 0;
@@ -119,6 +121,7 @@ export class Battle {
     this.question = question;
     this.wrongCount = 0;
     this.currentQuestionWrong = false;
+    this.currentQuestionAttempted = false;
     this.questionStartedAt = Date.now();
     this.acceptingAnswer = true;
     this.onUpdate({ type: "question", battle: this.snapshot() });
@@ -153,6 +156,10 @@ export class Battle {
       : (value === this.question.answer);
 
     this.answered++;
+    if (!this.currentQuestionAttempted) {
+      this.currentQuestionAttempted = true;
+      this.attemptedRounds++;
+    }
     if (isCorrect) {
       this.acceptingAnswer = false;
       this.correct++;
@@ -161,14 +168,14 @@ export class Battle {
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       // スピードボーナス: 速く正確に解くほど強く打てる（遅くてもペナルティはない）
       const elapsed = this.questionStartedAt === null ? Infinity : Date.now() - this.questionStartedAt;
-      const speedBonus = this.enemyHp > 0 ? speedBonusDamage(elapsed, this.level) : 0;
-      // 攻撃力は敵HPと最終的な勝敗に反映する。敵HPが0になっても、設定問題数までは続ける。
-      let damage = this.partnerAttack * 3 + Math.min(4, this.combo) + (this.level - 1);
-      if (this.trait === "nami") damage = Math.round(damage * 1.15); // ナミ特性: パワー
-      damage += speedBonus;
-      if (this.strong) damage *= 2; // 属性相性が強いときだけ2倍
-      if (this.enemyHp > 0) this.enemyHp = Math.max(0, this.enemyHp - damage);
-      else damage = 0;
+      const speedBonus = speedBonusDamage(elapsed, this.level);
+      // 敵HPが0になったら、その時点でクリア。問題数は目安で、倒すまで続ける。
+      // 属性相性が強いときは相棒の攻撃分だけ2倍（コンボ・速さ分はそのまま）。
+      let attackPart = this.partnerAttack * 3;
+      if (this.trait === "nami") attackPart = Math.round(attackPart * 1.15); // ナミ特性: パワー
+      if (this.strong) attackPart *= 2;
+      const damage = attackPart + Math.min(4, this.combo) + (this.level - 1) + speedBonus;
+      this.enemyHp = Math.max(0, this.enemyHp - damage);
       this.xp += 8 + Math.min(4, this.combo);
       this.special = Math.min(100, this.special + this.specialGain);
       let healed = 0;
@@ -180,17 +187,18 @@ export class Battle {
       this.questionStartedAt = null;
       if (this.enemyHp <= 0 || this.playerHp <= 0) this.nextEnemyAttackAt = null;
       else this.resetEnemyAttackTimer();
-      let text = this.enemyHp <= 0 ? "正解！ 問題を続けよう！" : "正解！ " + damage + " ダメージ！" + (this.strong ? " 属性が強い！2倍！" : "");
+      let text = "正解！ " + damage + " ダメージ！" + (this.strong ? " 属性が強い！2倍！" : "");
       if (speedBonus >= 3) text = "⚡⚡ とてもすばやい正解！ " + damage + " ダメージ！";
       else if (speedBonus >= 2) text = "⚡ すばやい正解！ " + damage + " ダメージ！";
       else if (speedBonus >= 1) text = "はやい正解！ " + damage + " ダメージ！";
       if (healed) text += " HPが " + healed + " 回復！";
-      if (this.special === 100) text = "正解！ 必殺技ゲージ MAX！";
+      if (this.enemyHp <= 0) text += " たおした！";
+      else if (this.special === 100) text = "正解！ 必殺技ゲージ MAX！";
       this.onFeedback({ kind: "success", text });
       this.onUpdate({ type: "correct", battle: this.snapshot(), damage });
 
-      if (this.correct >= this.maxRounds) {
-        this.finish(this.enemyHp <= 0 || this.playerHp > this.enemyHp);
+      if (this.enemyHp <= 0) {
+        this.finish(true);
       } else {
         this.nextQuestionTimer = setTimeout(() => {
           if (this.finished) return;
@@ -278,8 +286,9 @@ export class Battle {
     const damage = this.partnerAttack * 8 * (this.strong ? 2 : 1);
     this.enemyHp = Math.max(0, this.enemyHp - damage);
     if (this.enemyHp <= 0) this.nextEnemyAttackAt = null;
-    this.onFeedback({ kind: "special", text: "必殺技発動！ " + damage + " ダメージ！" + (this.strong ? " 属性が強い！2倍！" : "") });
+    this.onFeedback({ kind: "special", text: "必殺技発動！ " + damage + " ダメージ！" + (this.strong ? " 属性が強い！2倍！" : "") + (this.enemyHp <= 0 ? " たおした！" : "") });
     this.onUpdate({ type: "special", battle: this.snapshot(), damage });
+    if (this.enemyHp <= 0) this.finish(true);
     return true;
   }
 
@@ -295,15 +304,13 @@ export class Battle {
     this.clearTimers();
   }
 
-  finish(win = this.enemyHp <= 0 || (this.correct >= this.maxRounds && this.playerHp > this.enemyHp), gameOver = false) {
+  finish(win = this.enemyHp <= 0, gameOver = false) {
     if (this.finished) return;
     this.finished = true;
     this.acceptingAnswer = false;
     this.clearTimers();
-    // ゲームオーバー時は、そこまでに挑戦した問題数で初回正答率を出す
-    const attemptedRounds = gameOver
-      ? this.correct + (this.currentQuestionWrong ? 1 : 0)
-      : this.maxRounds;
+    // クリア・ゲームオーバーとも、そこまでに挑戦した問題数で初回正答率を出す
+    const attemptedRounds = this.attemptedRounds;
     const accuracy = attemptedRounds ? Math.round(this.firstTryCorrect / attemptedRounds * 100) : 0;
     this.onFinish({
       win,
