@@ -26,9 +26,11 @@
     <div class="hero-art"><img id="hero-img" class="hero-img" alt="ぼうけんするナビキャラ6人の集合イラスト"></div>
     <span class="sparkle sp1" aria-hidden="true">✦</span><span class="sparkle sp2" aria-hidden="true">✦</span><span class="sparkle sp3" aria-hidden="true">✧</span><span class="sparkle sp4" aria-hidden="true">✧</span>
   </div>
+  <div id="partner-panel" class="partner-panel"></div>
   <div class="quest-links">
     <button id="training-open" class="quest-btn quest-training" type="button"><span class="quest-btn-main">✦ 苦手を特訓する</span><small id="training-count">まちがえた問題はまだないよ</small></button>
     <button id="dex-open" class="quest-btn quest-dex" type="button"><span class="quest-btn-main">📖 モンスター図鑑</span><small id="dex-count">たおしたナビアンが登録されるよ</small></button>
+    <button id="record-open" class="quest-btn quest-record" type="button"><span class="quest-btn-main">🏅 学習の記録とバッジ</span><small id="record-count">今日の挑戦と、集めたバッジが見られるよ</small></button>
   </div>
   <div class="unit-block">
     <div class="ops" id="ops"></div>
@@ -58,6 +60,7 @@
       <div class="fighter-img-wrap"><img id="player-img" class="fighter-img" alt=""><span id="player-fallback" class="fighter-fallback hidden">⚔️</span></div>
       <div class="fighter-info">
         <div class="fighter-name"><b id="player-name">リク</b><small id="player-level">レベル 1</small></div>
+        <div id="partner-line" class="partner-line"></div>
         <div class="hp"><i id="php"></i></div><small id="phptext" class="hptext">HP 100 / 100</small>
         <div class="special-box"><b>✨ 必殺技</b><div class="gauge"><i id="specialbar"></i></div><small id="specialtext">あと4回正解で必殺技！</small><button id="special-use" class="special-use" type="button" disabled>必殺技を発動！</button></div>
       </div>
@@ -99,6 +102,7 @@
     <h2 id="resulttitle">クエストクリア！</h2>
     <p id="resultmessage"></p>
     <p id="levelinfo" class="levelinfo hidden"></p>
+    <div id="bond-info" class="bond-info hidden"></div>
     <div class="result-stats"><div><b id="correct">0</b><small>正解</small></div><div><b id="accuracy">0%</b><small>正答率</small></div><div><b id="earned">+0</b><small>獲得XP</small></div><div><b id="bestcombo">0</b><small>最大コンボ</small></div></div>
     <div id="mistakes" class="mistakes hidden"><b id="mistakes-title">もう一度練習したい問題</b><div id="mistakelist"></div></div>
     <div class="result-actions"><button id="retry" class="primary" type="button">もう一度挑戦 ↻</button><button id="next-unit" class="primary hidden" type="button">つぎの単元へ →</button><button id="result-home" class="secondary" type="button">クエスト選択へ</button></div>
@@ -106,10 +110,14 @@
 </section>
 
 <section id="dex" class="screen dex-screen hidden">
-  <div class="dex-top"><button id="dex-back" class="plain" type="button">← クエスト選択</button><b class="dex-title">📖 モンスター図鑑</b><span id="dex-progress">登録 0 / 241 体</span></div>
+  <div class="dex-top"><button id="dex-back" class="plain" type="button">← クエスト選択</button><b class="dex-title">📖 モンスター図鑑</b><span id="dex-progress">登録 0 / 336 体</span></div>
   <div class="dex-banner-wrap"><img id="dex-banner" class="dex-banner" alt="あつまったナビキャラたち"></div>
-  <div class="dex-head"><div class="seg" id="dex-tabs"><button data-dex="all" class="selected" type="button">すべて</button><button data-dex="zako" type="button">通常</button><button data-dex="evo" type="button">進化</button><button data-dex="boss" type="button">ボス</button></div></div>
+  <div class="dex-head"><div class="seg" id="dex-tabs"><button data-dex="all" class="selected" type="button">すべて</button><button data-dex="zako" type="button">通常</button><button data-dex="evo" type="button">エボル</button><button data-dex="last" type="button">ラスエボ</button><button data-dex="boss" type="button">ボス</button></div></div>
   <div id="dex-grid" class="dex-grid"></div>
+</section>
+<section id="record" class="screen record-screen hidden">
+  <div class="dex-top"><button id="record-back" class="plain" type="button">← クエスト選択</button><b class="dex-title">🏅 学習の記録とバッジ</b><span id="record-progress"></span></div>
+  <div id="record-body" class="record-body"></div>
 </section>
 </main>
 <script src="https://tt-sensei.github.io/edu-effects/js/edu-effects.js"></script>

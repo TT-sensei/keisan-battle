@@ -3,7 +3,7 @@
 import { OPERATIONS, UNIT_BY_ID } from "./data/units.js";
 import { generateQuestion } from "./engine/question-generator.js";
 import { Battle } from "./game/battle.js";
-import { CHARACTERS, BACKGROUNDS, MONSTER_LIST, poseImg, GROUP_SCENES, HERO_IMAGE } from "./data/monsters.js";
+import { CHARACTERS, BACKGROUNDS, MONSTER_LIST, MONSTER_BY_ID, ATTRIBUTES, EVOLUTION, STAGE_LABELS, STAGE_ATTACK, attributeOf, isStrongAgainst, partnerForm, poseImg, GROUP_SCENES, HERO_IMAGE } from "./data/monsters.js";
 import { startFurigana, stopFurigana } from "./furigana.js";
 import { classifyMistake, MISTAKE_TYPE_LABELS } from "./engine/mistake-types.js";
 
@@ -65,6 +65,15 @@ save.mistakes = save.mistakes.filter(m => m && UNIT_BY_ID[m.unitId]);
 save.sessions = Array.isArray(save.sessions) ? save.sessions : [];
 save.mastery = save.mastery && typeof save.mastery === "object" ? save.mastery : {};
 save.dex = save.dex && typeof save.dex === "object" ? save.dex : {};
+if (typeof save.overcomeCount !== "number" || !(save.overcomeCount >= 0)) save.overcomeCount = 0;
+// 相棒ナビアン（旧セーブにはない項目。未選択でも壊れず、入口で選べる）
+save.partners = save.partners && typeof save.partners === "object" && !Array.isArray(save.partners) ? save.partners : {};
+for (const id of Object.keys(save.partners)) {
+  if (!EVOLUTION[id]) { delete save.partners[id]; continue; }
+  const p = save.partners[id] || {};
+  save.partners[id] = { bond: Math.max(0, Number(p.bond) || 0), stage: Math.max(0, Math.min(2, Number(p.stage) || 0)) };
+}
+if (!EVOLUTION[save.partnerId]) save.partnerId = null;
 
 const LEVEL_CAP = 20;
 const xpStart = L => 25 * L * (L - 1);
@@ -90,14 +99,166 @@ function persist() {
   $("hero-xpbar").style.width = (info.next ? Math.min(100, Math.round((save.xp - info.start) / (info.next - info.start) * 100)) : 100) + "%";
   updateQuestButtons();
 }
+const ENEMY_HP = { zako: 75, evo: 95, last: 120, boss: 135 };
+// ===== 相棒ナビアン（きずな経験値で進化する） =====
+const EVO_BOND = [30, 100]; // 通常→エボル 30、累計100でラスエボ
+function partnerState() {
+  if (!save.partnerId || !EVOLUTION[save.partnerId]) return null;
+  if (!save.partners[save.partnerId]) save.partners[save.partnerId] = { bond: 0, stage: 0 };
+  return save.partners[save.partnerId];
+}
+function partnerInfo() {
+  const st = partnerState();
+  if (!st) return null;
+  const form = partnerForm(save.partnerId, st.stage);
+  return { baseId: save.partnerId, bond: st.bond, stage: st.stage, form, attr: attributeOf(save.partnerId),
+    attack: STAGE_ATTACK[st.stage], nextBond: st.stage < 2 ? EVO_BOND[st.stage] : null,
+    canEvolve: st.stage < 2 && st.bond >= EVO_BOND[st.stage] };
+}
+function attrChip(attr) {
+  if (!attr || !ATTRIBUTES[attr]) return "";
+  const a = ATTRIBUTES[attr];
+  const darkText = attr === "wind" || attr === "light";
+  return '<span class="attr-chip" style="background:' + a.color + ';color:' + (darkText ? "#5b4a1e" : "#fff") + '">' + a.label + "</span>";
+}
+function addBond(amount) {
+  const st = partnerState();
+  if (!st || !(amount > 0)) return 0;
+  st.bond += amount;
+  return amount;
+}
+function evolvePartner() {
+  const info = partnerInfo();
+  if (!info || !info.canEvolve) return;
+  const st = partnerState();
+  st.stage += 1;
+  persist();
+  playSound("levelup");
+  renderPartnerPanel();
+  renderBondInfo(0);
+  if (window.EduEffects) { try { window.EduEffects.confetti($("partner-panel"), 30); } catch (e) {} }
+}
+function partnerCandidates() {
+  // 属性ごとに3体ずつ、合計18体を提示する（95体全部だと迷うため）
+  const byAttr = {};
+  MONSTER_LIST.filter(m => m.set === "zako").forEach(m => {
+    const a = attributeOf(m.id);
+    (byAttr[a] = byAttr[a] || []).push(m);
+  });
+  return Object.keys(ATTRIBUTES).flatMap(a => (byAttr[a] || []).slice(0, 3));
+}
+let partnerPicking = false;
+function renderPartnerPanel() {
+  const panel = $("partner-panel");
+  if (!panel) return;
+  const info = partnerInfo();
+  if (!info || partnerPicking) {
+    const cands = partnerCandidates();
+    panel.innerHTML = '<div class="partner-head"><b>🤝 相棒ナビアンを選ぼう</b><span>計算と特訓で「きずな」がたまって、エボル→ラスエボへ進化するよ。あとから替えられるよ。</span></div>'
+      + '<div class="partner-cands">' + cands.map(m =>
+        '<button type="button" class="partner-cand" data-partner="' + m.id + '"><img src="' + m.img + '" alt=""><b>' + m.name + "</b>" + attrChip(attributeOf(m.id)) + "</button>").join("") + "</div>"
+      + (info ? '<button type="button" class="plain" id="partner-pick-cancel">← 相棒にもどる</button>' : "");
+    panel.querySelectorAll("[data-partner]").forEach(b => {
+      b.onclick = () => {
+        save.partnerId = b.dataset.partner;
+        if (!save.partners[save.partnerId]) save.partners[save.partnerId] = { bond: 0, stage: 0 };
+        partnerPicking = false;
+        persist(); playSound("correct"); renderPartnerPanel();
+      };
+    });
+    const cancel = $("partner-pick-cancel");
+    if (cancel) cancel.onclick = () => { partnerPicking = false; renderPartnerPanel(); };
+    return;
+  }
+  const pct = info.nextBond ? Math.min(100, Math.round(info.bond / info.nextBond * 100)) : 100;
+  const nextText = info.stage >= 2 ? "ラスエボになったよ！" : info.canEvolve ? "進化できるよ！" : "つぎの進化まで あと " + (info.nextBond - info.bond);
+  panel.innerHTML = '<div class="partner-card">'
+    + '<img class="partner-img" src="' + info.form.img + '" alt="">'
+    + '<div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
+    + '<span class="partner-stage">' + STAGE_LABELS[info.stage] + "・こうげき " + info.attack + "</span></div>"
+    + '<div class="bond-bar"><i style="width:' + pct + '%"></i></div>'
+    + "<small>きずな " + info.bond + (info.nextBond ? " / " + info.nextBond : "") + "　" + nextText + "</small></div>"
+    + (info.canEvolve ? '<button type="button" id="partner-evolve" class="partner-evolve">✨ 進化する！</button>' : "")
+    + '<button type="button" id="partner-change" class="plain">相棒を替える</button></div>';
+  const ev = $("partner-evolve");
+  if (ev) ev.onclick = evolvePartner;
+  $("partner-change").onclick = () => { partnerPicking = true; renderPartnerPanel(); };
+}
+function renderBondInfo(gained) {
+  const box = $("bond-info");
+  const info = partnerInfo();
+  if (!box) return;
+  if (!info) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  box.classList.remove("hidden");
+  box.innerHTML = '<img src="' + info.form.img + '" alt=""><span>相棒 <b>' + info.form.name + "</b>（" + STAGE_LABELS[info.stage] + "）"
+    + (gained > 0 ? "　きずな +" + gained : "") + "　きずな " + info.bond
+    + (info.nextBond ? " / " + info.nextBond : "") + "</span>"
+    + (info.canEvolve ? '<button type="button" id="result-evolve" class="partner-evolve">✨ 進化する！</button>' : "");
+  const ev = $("result-evolve");
+  if (ev) ev.onclick = evolvePartner;
+}
+
+// ===== バッジ（努力・達成型のみ） =====
+function clearedUnitCount() {
+  return new Set((save.sessions || []).filter(x => x.mode === "battle" && x.win).map(x => x.unitId)).size;
+}
+function badgeList() {
+  const info = partnerInfo();
+  const stage = info ? info.stage : 0;
+  const dexN = Object.keys(save.dex || {}).length;
+  const cleared = clearedUnitCount();
+  const overcome = save.overcomeCount || 0;
+  return [
+    { icon: "🤝", name: "相棒と出会った", desc: "相棒ナビアンを選ぶ", got: !!info },
+    { icon: "🌱", name: "相棒エボル", desc: "相棒がエボルに進化する", got: stage >= 1 },
+    { icon: "🌟", name: "相棒ラスエボ", desc: "相棒がラスエボに進化する", got: stage >= 2 },
+    { icon: "✦", name: "克服10問", desc: "特訓で10問克服する（いま " + overcome + "問）", got: overcome >= 10 },
+    { icon: "✦", name: "克服30問", desc: "特訓で30問克服する（いま " + overcome + "問）", got: overcome >= 30 },
+    { icon: "✦", name: "克服50問", desc: "特訓で50問克服する（いま " + overcome + "問）", got: overcome >= 50 },
+    { icon: "🗺", name: "単元クリア10", desc: "10単元クリアする（いま " + cleared + "単元）", got: cleared >= 10 },
+    { icon: "🗺", name: "単元クリア30", desc: "30単元クリアする（いま " + cleared + "単元）", got: cleared >= 30 },
+    { icon: "👑", name: "全58単元クリア", desc: "58単元すべてクリアする（いま " + cleared + "単元）", got: cleared >= 58 },
+    { icon: "📖", name: "図鑑50体", desc: "図鑑に50体登録する（いま " + dexN + "体）", got: dexN >= 50 },
+    { icon: "📖", name: "図鑑150体", desc: "図鑑に150体登録する（いま " + dexN + "体）", got: dexN >= 150 },
+    { icon: "🏆", name: "図鑑336体", desc: "図鑑を全部集める（いま " + dexN + "体）", got: dexN >= 336 }
+  ];
+}
+function renderRecord() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const todaySessions = (save.sessions || []).filter(x => x.at >= today.getTime());
+  const todayCorrect = todaySessions.reduce((n, x) => n + (x.correct || 0), 0);
+  const badges = badgeList();
+  const got = badges.filter(b => b.got).length;
+  const info = partnerInfo();
+  $("record-progress").textContent = "バッジ " + got + " / " + badges.length;
+  $("record-body").innerHTML =
+    '<div class="record-stats">'
+    + "<div><b>" + todaySessions.length + "</b><small>今日の挑戦（回）</small></div>"
+    + "<div><b>" + todayCorrect + "</b><small>今日の正解（問）</small></div>"
+    + "<div><b>" + (save.overcomeCount || 0) + "</b><small>克服した問題</small></div>"
+    + "<div><b>" + clearedUnitCount() + " / 58</b><small>クリアした単元</small></div>"
+    + "<div><b>" + Object.keys(save.dex || {}).length + " / 336</b><small>図鑑の登録</small></div>"
+    + "</div>"
+    + (info
+      ? '<div class="partner-card"><img class="partner-img" src="' + info.form.img + '" alt=""><div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
+        + '<span class="partner-stage">' + STAGE_LABELS[info.stage] + "・こうげき " + info.attack + "</span></div>"
+        + "<small>きずな " + info.bond + (info.nextBond ? " / " + info.nextBond + "　つぎの進化まで あと " + Math.max(0, info.nextBond - info.bond) : "　ラスエボになったよ！") + "</small></div></div>"
+      : '<p class="record-note">相棒ナビアンはまだ選んでいないよ。クエスト選択で選べるよ。</p>')
+    + '<h3 class="record-title">バッジ</h3><div class="badge-grid">'
+    + badges.map(b => '<div class="badge-cell' + (b.got ? " got" : "") + '"><span class="badge-icon">' + b.icon + "</span><b>" + b.name + "</b><small>" + b.desc + "</small></div>").join("")
+    + "</div>";
+  const rc = $("record-count");
+  if (rc) rc.textContent = "今日 " + todaySessions.length + "回挑戦 ・ バッジ " + got + " / " + badges.length;
+}
+
 function pickEnemy(level) {
-  let pool, hp;
-  if (level <= 2) { pool = MONSTER_LIST.filter(m => m.set === "zako"); hp = 100; }
-  else if (level === 3) { pool = MONSTER_LIST.filter(m => m.set !== "boss"); hp = 120; }
-  else if (level === 4) { pool = MONSTER_LIST.filter(m => m.set === "evo"); hp = 120; }
-  else { pool = MONSTER_LIST.filter(m => m.set !== "zako"); hp = 150; }
+  let pool;
+  if (level <= 2) pool = MONSTER_LIST.filter(m => m.set === "zako");
+  else if (level === 3) pool = MONSTER_LIST.filter(m => m.set === "zako" || m.set === "evo");
+  else if (level === 4) pool = MONSTER_LIST.filter(m => m.set === "evo" || m.set === "last" || (m.set === "boss" && Math.random() < 0.5));
+  else pool = MONSTER_LIST.filter(m => m.set === "last" || m.set === "boss" || m.set === "evo");
   const m = pool[Math.floor(Math.random() * pool.length)];
-  return Object.assign({}, m, { hp });
+  return Object.assign({}, m, { hp: ENEMY_HP[m.set] || 90, attr: attributeOf(m.id) });
 }
 function unitCleared(id) { return (save.sessions || []).some(x => x.mode === "battle" && x.unitId === id && x.win); }
 function recommendedUnitId(opKey) {
@@ -234,12 +395,12 @@ function renderSegs() {
 
 // ===== 画面切り替え =====
 function screen(id) {
-  ["home", "battle", "result", "dex"].forEach(x => $(x).classList.toggle("hidden", x !== id));
+  ["home", "battle", "result", "dex", "record"].forEach(x => $(x).classList.toggle("hidden", x !== id));
   $("app-header").classList.toggle("hidden", id === "battle");
   // 入口と図鑑はページ全体がスクロールする（バトル・結果は固定レイアウト）
-  document.body.classList.toggle("on-home", id === "home" || id === "dex");
+  document.body.classList.toggle("on-home", id === "home" || id === "dex" || id === "record");
   window.scrollTo(0, 0);
-  if (id === "home") { renderUnits(); renderChars(); updateQuestButtons(); }
+  if (id === "home") { renderPartnerPanel(); renderUnits(); renderChars(); updateQuestButtons(); }
 }
 function goHome() {
   if (state.battle) state.battle.stop();
@@ -357,7 +518,7 @@ function render(event) {
   $("attack-time").textContent = "あと " + b.attackRemaining + " 秒";
   $("attack-clock").classList.toggle("urgent", b.attackRemaining <= 4);
   $("specialbar").style.width = b.special + "%";
-  const specialGain = state.char === "kai" ? 34 : 25;
+  const specialGain = b.specialGain || 25;
   $("specialtext").textContent = b.special >= 100 ? "必殺技ゲージ MAX！" : "あと" + Math.ceil((100 - b.special) / specialGain) + "回正解で必殺技！";
   $("special-use").disabled = b.special < 100 || state.battle.finished || b.enemyHp <= 0;
   $("attack-clock").classList.toggle("hidden", b.playerHp <= 0 || b.enemyHp <= 0);
@@ -397,6 +558,10 @@ function render(event) {
 
 function finish(r) {
   const beforeLevel = levelOf(save.xp);
+  const firstClear = r.win && !unitCleared(r.unitId);
+  // きずな: 正解1ずつ＋クリア5＋初クリア5。易しい単元の周回では伸びを小さくする
+  const bondFactor = state.xpRate === 0 ? 0.3 : state.xpRate === 0.5 ? 0.6 : 1;
+  const bondGained = addBond(Math.round((r.correct + (r.win ? 5 : 0) + (firstClear ? 5 : 0)) * bondFactor));
   if (r.win && state.currentEnemy) { const id = state.currentEnemy.id; save.dex[id] = (save.dex[id] || 0) + 1; }
   save.xp += r.xp;
   if (r.win) save.wins++;
@@ -410,6 +575,7 @@ function finish(r) {
   if (state.xpRate === 0) $("resultmessage").textContent += " この単元はもう身についているので、経験値は入らないよ。もっと上の単元に挑戦しよう！";
   else if (state.xpRate === 0.5) $("resultmessage").textContent += " この単元はレベルより易しいので、経験値は半分だよ。";
   const leveled = showLevelResult(beforeLevel);
+  renderBondInfo(bondGained);
   $("correct").textContent = r.correct + "/" + r.answered;
   $("accuracy").textContent = r.accuracy + "%";
   $("earned").textContent = "+" + r.xp;
@@ -470,7 +636,13 @@ function start() {
   $("player-level").textContent = "レベル " + levelOf(save.xp);
   $("enemy-img").src = enemy.img;
   $("enemy-name").textContent = enemy.name;
-  $("enemy-kind").textContent = enemy.set === "boss" ? "ボスナビアン" : enemy.set === "evo" ? "進化ナビアン" : "ナビアン";
+  const pInfo = partnerInfo();
+  const strong = !!(pInfo && isStrongAgainst(pInfo.attr, enemy.attr));
+  $("enemy-kind").innerHTML = (enemy.set === "boss" ? "ボスナビアン" : enemy.set === "last" ? "ラスエボ" : enemy.set === "evo" ? "エボル" : "ナビアン")
+    + " " + attrChip(enemy.attr) + (strong ? ' <b class="strong-note">相棒の属性が強い！</b>' : "");
+  $("partner-line").innerHTML = pInfo
+    ? '<img src="' + pInfo.form.img + '" alt=""><span>相棒 ' + pInfo.form.name + " " + attrChip(pInfo.attr) + "<br>" + STAGE_LABELS[pInfo.stage] + "・こうげき " + pInfo.attack + "</span>"
+    : "<span>相棒はまだ選んでいないよ</span>";
   const bg = BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)];
   $("b-main").style.backgroundImage = "url(" + bg.img + ")";
   $("stage").textContent = "STAGE " + String(unit.level).padStart(2, "0");
@@ -483,7 +655,8 @@ function start() {
     onUpdate: render,
     onFinish: finish,
     onFeedback: f => feedback(f.hint ? f.text + " ヒント：" + f.hint : f.text),
-    options: { maxRounds: settings.count, difficulty: settings.difficulty, trait: state.char, enemyMaxHp: enemy.hp, playerMaxHp: levelInfo(save.xp).maxHp, xpRate: xpRateFor(unit.level) }
+    options: { maxRounds: settings.count, difficulty: settings.difficulty, trait: state.char, enemyMaxHp: enemy.hp, playerMaxHp: levelInfo(save.xp).maxHp, xpRate: xpRateFor(unit.level),
+      partnerStage: pInfo ? pInfo.stage : 0, partnerAttr: pInfo ? pInfo.attr : null, enemyAttr: enemy.attr, strong }
   });
   screen("battle");
   playSound("start");
@@ -564,8 +737,10 @@ function submitTraining() {
     if (t.current.fromRecord) {
       const beforeCount = save.mistakes.length;
       save.mistakes = save.mistakes.filter(m => !(m.unitId === t.currentUnitId && m.display === t.current.display));
-      save.overcomeCount = (save.overcomeCount || 0) + (beforeCount - save.mistakes.length);
-      feedback("正解！ この問題を克服したよ！");
+      const overcomeNow = beforeCount - save.mistakes.length;
+      save.overcomeCount = (save.overcomeCount || 0) + overcomeNow;
+      const bond = addBond(overcomeNow * 2);
+      feedback("正解！ この問題を克服したよ！" + (bond ? " 相棒のきずな +" + bond : ""));
     } else feedback("正解！");
     state.answer = ""; state.answer2 = "";
     $("answer").textContent = "✓"; $("answer2").textContent = "✓";
@@ -613,6 +788,7 @@ function finishTraining() {
     $("mistakelist").append(d);
   });
   $("retry").textContent = "もう一度特訓 ↻";
+  renderBondInfo(0);
   playSound("clear");
   screen("result");
 }
@@ -637,7 +813,7 @@ function renderDex() {
     const b = document.createElement("b");
     b.textContent = n ? m.name : "？？？";
     const s = document.createElement("small");
-    s.textContent = (m.set === "boss" ? "ボス" : m.set === "evo" ? "進化" : "通常") + "・グループ" + m.group + (n ? " ・ " + n + "回たおした" : "");
+    s.innerHTML = (m.set === "boss" ? "ボス" : m.set === "last" ? "ラスエボ" : m.set === "evo" ? "エボル" : "通常") + " " + attrChip(attributeOf(m.id)) + (n ? " ・ " + n + "回たおした" : "");
     d.append(img, b, s);
     grid.append(d);
   });
@@ -745,6 +921,8 @@ $("training-open").onclick = () => startTraining();
 $("training-empty-home").onclick = goHome;
 $("dex-open").onclick = () => { renderDex(); screen("dex"); };
 $("dex-back").onclick = () => screen("home");
+$("record-open").onclick = () => { renderRecord(); screen("record"); };
+$("record-back").onclick = () => screen("home");
 document.querySelectorAll("#dex-tabs button").forEach(b => {
   b.onclick = () => {
     dexFilter = b.dataset.dex;
@@ -790,6 +968,8 @@ updateSoundToggle();
 updateFuriToggle();
 if (settings.furigana) startFurigana();
 persist();
+renderPartnerPanel();
+renderRecord();
 renderOps();
 renderChars();
 renderSegs();

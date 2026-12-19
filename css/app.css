@@ -438,3 +438,52 @@ body.on-home .dex-screen{flex:none}
   .b-main{grid-template-columns:minmax(140px,.62fr) minmax(0,2.25fr) minmax(140px,.62fr);grid-template-areas:"player center enemy"}
 }
 .unit.selected .unit-texts b::before{content:"✓ 選択中　";display:inline-block;color:#2d8051;font-size:10px;letter-spacing:.02em;vertical-align:1px}
+
+/* ===== 相棒ナビアン・記録・バッジ ===== */
+.quest-links{grid-template-columns:1fr 1fr 1fr}
+.quest-record{background:linear-gradient(180deg,#e8a13d,#cf841f)}
+.partner-panel{flex:none;background:rgba(255,253,248,.96);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 4px 14px rgba(46,109,168,.08)}
+.partner-head{display:flex;flex-direction:column;gap:2px;margin-bottom:9px}
+.partner-head b{font-size:15px;color:#2c4861}
+.partner-head span{font-size:11px;color:#71808e}
+.partner-cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.partner-cand{border:1px solid var(--line);background:#fff;border-radius:13px;padding:8px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#28394b;min-height:104px}
+.partner-cand img{width:56px;height:56px;object-fit:contain}
+.partner-cand b{font-size:11px;line-height:1.25}
+.partner-cand:hover{border-color:#d5a34c;background:#fff8e9}
+.partner-card{display:flex;align-items:center;gap:12px}
+.partner-img{width:76px;height:76px;object-fit:contain;flex:none}
+.partner-main{flex:1;min-width:0}
+.partner-name{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.partner-name b{font-size:15px;color:#2c4861}
+.partner-stage{font-size:11px;font-weight:800;color:#71808e}
+.partner-main small{display:block;font-size:11px;color:#71808e;margin-top:3px;font-weight:700}
+.bond-bar{height:10px;background:#eee3c2;border-radius:99px;overflow:hidden;margin-top:6px}
+.bond-bar i{display:block;height:100%;background:linear-gradient(90deg,#f5b73f,#e77961);border-radius:99px;transition:width .4s}
+.partner-evolve{flex:none;border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(180deg,#f5b73f,#e8930c);color:#fff;font-weight:900;font-size:14px;min-height:48px;box-shadow:0 4px 0 #b77a25;animation:start-glow 1.7s ease-in-out infinite}
+.attr-chip{display:inline-block;border:1px solid rgba(0,0,0,.18);border-radius:999px;padding:1px 8px;font-size:10px;font-weight:900;vertical-align:1px}
+.partner-line{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:10.5px;font-weight:800;color:#526174;line-height:1.35}
+.partner-line img{width:38px;height:38px;object-fit:contain;flex:none}
+.strong-note{color:#d8543f}
+.bond-info{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;background:#fff8e9;border:1px solid #f0dfae;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:12px;color:#5b4a1e}
+.bond-info img{width:46px;height:46px;object-fit:contain}
+.record-screen{gap:10px;padding:6px 0 18px}
+.record-body{display:flex;flex-direction:column;gap:12px}
+.record-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:9px}
+.record-stats div{background:rgba(255,253,248,.96);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.record-stats b,.record-stats small{display:block}
+.record-stats b{font-size:21px;color:#315f8d}
+.record-stats small{font-size:10px;color:#87919b;margin-top:2px}
+.record-title{margin:2px 0 0;font-size:15px;color:#2c4861}
+.record-note{font-size:12px;color:#71808e;margin:0}
+.badge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+.badge-cell{background:rgba(255,253,248,.7);border:1px dashed #cfd8df;border-radius:14px;padding:11px 8px;text-align:center;opacity:.62}
+.badge-cell.got{border:1.5px solid #e8c87a;background:#fff8e9;opacity:1;box-shadow:0 2px 0 rgba(185,122,16,.18)}
+.badge-icon{display:block;font-size:25px}
+.badge-cell b{display:block;font-size:12.5px;color:#2c4861;margin-top:3px}
+.badge-cell small{display:block;font-size:10px;color:#89939e;margin-top:2px;line-height:1.4}
+@media (max-width:760px){
+  .quest-links{grid-template-columns:1fr}
+  .partner-card{flex-wrap:wrap}
+  .partner-img{width:60px;height:60px}
+}

@@ -30,8 +30,8 @@ export const BACKGROUNDS = [
   { id: "town", label: "町", img: NAVI_BASE + "assets/web/fantasy/backgrounds/town.webp" },
   { id: "training-ground", label: "訓練場", img: NAVI_BASE + "assets/web/fantasy/backgrounds/training-ground.webp" },
 ];
-const SET_FOLDER = { zako: "zako", evo: "zako-evolved", boss: "boss" };
-// [id, 名前, 種類(zako/evo/boss), グループ]
+const SET_FOLDER = { zako: "zako", evo: "zako-evolved", last: "zako-lastevo", boss: "boss" };
+// [id, 名前, 種類(zako/evo/last/boss), グループ]
 export const MONSTERS = [
   ["happa-squirrel-leafy", "はっぱリス", "zako", 1],
   ["hinoko-ember-newt", "ひのこイモリ", "zako", 2],
@@ -223,6 +223,101 @@ export const MONSTERS = [
   ["taiyo-meerkat-evolved", "たいようミーアキャット・エボル", "evo", 4],
   ["onsen-capybara-evolved", "おんせんカピバラ・エボル", "evo", 4],
   ["korogari-armadillo-evolved", "ころがりアルマジロ・エボル", "evo", 4],
+  ["happa-squirrel-leafy-lastevo", "はっぱリス・ラスエボ", "last", 1],
+  ["hinoko-ember-newt-lastevo", "ひのこイモリ・ラスエボ", "last", 2],
+  ["kinoko-apple-mushroom-lastevo", "りんごキノコ・ラスエボ", "last", 3],
+  ["komorin-little-night-bat-lastevo", "こもりんナイトバット・ラスエボ", "last", 1],
+  ["koro-golem-pebble-golem-lastevo", "ころゴーレム・ラスエボ", "last", 2],
+  ["mofu-wolf-frost-pup-lastevo", "もふウルフ・ラスエボ", "last", 3],
+  ["purun-little-magic-slime-lastevo", "ぷるんスライム・ラスエボ", "last", 1],
+  ["yukimaru-snow-puff-lastevo", "ゆきまるスノーパフ・ラスエボ", "last", 2],
+  ["acorn-leafy-lastevo", "どんぐりリーフ・ラスエボ", "last", 3],
+  ["ember-frost-pup-lastevo", "エンバーフロストパップ・ラスエボ", "last", 1],
+  ["forest-puru-lastevo", "森ぷる・ラスエボ", "last", 2],
+  ["moss-pebble-golem-lastevo", "モスこいしゴーレム・ラスエボ", "last", 3],
+  ["sakura-snow-puff-lastevo", "さくらスノーパフ・ラスエボ", "last", 1],
+  ["sand-ember-newt-lastevo", "サンドエンバーイモリ・ラスエボ", "last", 2],
+  ["snow-mushroom-lastevo", "スノーキノコ・ラスエボ", "last", 3],
+  ["star-bat-lastevo", "スターバット・ラスエボ", "last", 1],
+  ["autumn-mushroom-lastevo", "オータムキノコ・ラスエボ", "last", 2],
+  ["berry-leafy-lastevo", "ベリーリーフ・ラスエボ", "last", 3],
+  ["night-snow-puff-lastevo", "ナイトスノーパフ・ラスエボ", "last", 1],
+  ["rainy-bat-lastevo", "雨ふりバット・ラスエボ", "last", 2],
+  ["spring-moss-pup-lastevo", "スプリングモスパップ・ラスエボ", "last", 3],
+  ["sunset-puru-lastevo", "サンセットぷる・ラスエボ", "last", 1],
+  ["sunstone-golem-lastevo", "サンストーンゴーレム・ラスエボ", "last", 2],
+  ["tidal-newt-lastevo", "タイダルイモリ・ラスエボ", "last", 3],
+  ["mizutama-kappa-lastevo", "みずたまカッパ・ラスエボ", "last", 1],
+  ["clover-mandragora-lastevo", "クローバーマンドラゴラ・ラスエボ", "last", 2],
+  ["coral-bubble-crab-lastevo", "コーラルバブルクラブ・ラスエボ", "last", 3],
+  ["lantern-firefly-lastevo", "ランタンホタル・ラスエボ", "last", 1],
+  ["thunder-spark-fox-lastevo", "サンダースパークフォックス・ラスエボ", "last", 2],
+  ["moon-moth-lastevo", "月夜のモス・ラスエボ", "last", 3],
+  ["cloud-rain-rabbit-lastevo", "くもあめウサギ・ラスエボ", "last", 1],
+  ["honeycomb-bee-lastevo", "ハニカムビー・ラスエボ", "last", 2],
+  ["vine-chameleon-lastevo", "ヴァインカメレオン・ラスエボ", "last", 3],
+  ["pebble-ram-lastevo", "こいしラム・ラスエボ", "last", 1],
+  ["ember-lantern-salamander-lastevo", "エンバーランタン・サラマンダー・ラスエボ", "last", 2],
+  ["dusk-feather-owl-lastevo", "たそがれフクロウ・ラスエボ", "last", 3],
+  ["rainbow-shell-snail-lastevo", "レインボーシェル・スネイル・ラスエボ", "last", 1],
+  ["puddle-mudling-lastevo", "みずたまりマドリン・ラスエボ", "last", 2],
+  ["shadow-crest-ferret-lastevo", "シャドウクレストフェレット・ラスエボ", "last", 3],
+  ["bubblefin-frog-lastevo", "バブルフィンカエル・ラスエボ", "last", 1],
+  ["peach-puff-panda-lastevo", "ピーチパフパンダ・ラスエボ", "last", 2],
+  ["sprout-shell-turtle-lastevo", "スプラウトシェルカメ・ラスエボ", "last", 3],
+  ["ribbon-tailed-mouse-lastevo", "リボンテイルねずみ・ラスエボ", "last", 1],
+  ["honeydrop-bear-lastevo", "ハニードロップベア・ラスエボ", "last", 2],
+  ["shadow-crest-lynx-lastevo", "シャドウクレストリンクス・ラスエボ", "last", 3],
+  ["cobalt-blade-mantis-lastevo", "コバルトブレードカマキリ・ラスエボ", "last", 1],
+  ["stormhorn-kid-lastevo", "ストームホーンキッド・ラスエボ", "last", 2],
+  ["emberwing-raven-lastevo", "エンバーウィングレイヴン・ラスエボ", "last", 3],
+  ["frostfang-weasel-lastevo", "フロストファングイタチ・ラスエボ", "last", 1],
+  ["ironleaf-panther-lastevo", "アイアンリーフパンサー・ラスエボ", "last", 2],
+  ["prism-tail-drake-lastevo", "プリズムテイルドレイク・ラスエボ", "last", 3],
+  ["thunderclaw-ram-lastevo", "サンダークローラム・ラスエボ", "last", 1],
+  ["duskblade-fox-lastevo", "ダスクブレードフォックス・ラスエボ", "last", 2],
+  ["glacier-crest-hawk-lastevo", "グレイシャークレストホーク・ラスエボ", "last", 3],
+  ["skyfin-shark-lastevo", "スカイフィンシャーク・ラスエボ", "last", 1],
+  ["aurora-shell-lizard-lastevo", "オーロラシェルリザード・ラスエボ", "last", 2],
+  ["whispering-mask-imp-lastevo", "ささやきマスクインプ・ラスエボ", "last", 3],
+  ["lantern-eye-moth-lastevo", "ランタンアイモス・ラスエボ", "last", 1],
+  ["hollow-hat-scarecrow-lastevo", "ホロウハットかかし・ラスエボ", "last", 2],
+  ["root-tangle-goblin-lastevo", "ルートタングルゴブリン・ラスエボ", "last", 3],
+  ["pond-mirror-spirit-lastevo", "みずうみミラー精霊・ラスエボ", "last", 1],
+  ["shadow-puppet-cat-lastevo", "シャドウあやつりネコ・ラスエボ", "last", 2],
+  ["moonlit-wisp-lastevo", "月あかりウィスプ・ラスエボ", "last", 3],
+  ["candy-coral-slug-lastevo", "キャンディコーラルナメクジ・ラスエボ", "last", 1],
+  ["cogwheel-beetle-lastevo", "コグホイール甲虫・ラスエボ", "last", 2],
+  ["paper-crane-spirit-lastevo", "ペーパーつる精霊・ラスエボ", "last", 3],
+  ["mossy-porcupine-lastevo", "モッシーヤマアラシ・ラスエボ", "last", 1],
+  ["violet-reef-seahorse-lastevo", "ヴァイオレットリーフタツノオトシゴ・ラスエボ", "last", 2],
+  ["gearbit-mouse-lastevo", "ギアビットねずみ・ラスエボ", "last", 3],
+  ["steam-sprocket-mole-lastevo", "スチームスプロケット・モグラ・ラスエボ", "last", 1],
+  ["rivet-bloom-beetle-lastevo", "リベットブルーム甲虫・ラスエボ", "last", 2],
+  ["hoshizora-penguin-lastevo", "ほしぞらペンギン・ラスエボ", "last", 4],
+  ["sango-octopus-lastevo", "サンゴタコ・ラスエボ", "last", 4],
+  ["yume-kurage-lastevo", "ゆめクラゲ・ラスエボ", "last", 4],
+  ["kumo-whale-lastevo", "くもクジラ・ラスエボ", "last", 4],
+  ["matcha-tanuki-lastevo", "まっちゃタヌキ・ラスエボ", "last", 4],
+  ["haru-swallow-lastevo", "はるツバメ・ラスエボ", "last", 4],
+  ["biribiri-eel-lastevo", "ビリビリウナギ・ラスエボ", "last", 4],
+  ["yoru-glider-lastevo", "よるモモンガ・ラスエボ", "last", 4],
+  ["nanahoshi-ladybug-lastevo", "ほしぼしテントウ・ラスエボ", "last", 4],
+  ["kuwagata-stag-beetle-lastevo", "クワガタマン・ラスエボ", "last", 4],
+  ["marshmallow-alpaca-lastevo", "マシュマロアルパカ・ラスエボ", "last", 4],
+  ["nami-seagull-lastevo", "なみウミネコ・ラスエボ", "last", 4],
+  ["tanpopo-fluff-fairy-lastevo", "たんぽぽワタゲ・ラスエボ", "last", 4],
+  ["hikari-butterfly-lastevo", "ひかりチョウ・ラスエボ", "last", 4],
+  ["yousei-shrimp-lastevo", "ようせいエビ・ラスエボ", "last", 4],
+  ["kaze-cheetah-lastevo", "かぜチーター・ラスエボ", "last", 4],
+  ["sumi-squid-lastevo", "すみイカ・ラスエボ", "last", 4],
+  ["yume-koala-lastevo", "ゆめコアラ・ラスエボ", "last", 4],
+  ["kamonohashi-platypus-lastevo", "ミズノハシ・ラスエボ", "last", 4],
+  ["tane-hamster-lastevo", "たねハムスター・ラスエボ", "last", 4],
+  ["yuyake-flamingo-lastevo", "ゆうやけフラミンゴ・ラスエボ", "last", 4],
+  ["taiyo-meerkat-lastevo", "たいようミーアキャット・ラスエボ", "last", 4],
+  ["onsen-capybara-lastevo", "おんせんカピバラ・ラスエボ", "last", 4],
+  ["korogari-armadillo-lastevo", "ころがりアルマジロ・ラスエボ", "last", 4],
   ["aqua-slime-king", "アクアスライム王", "boss", 1],
   ["bakuretsu-boar", "ばくれつイノシシ", "boss", 2],
   ["crystal-golem", "クリスタルゴーレム", "boss", 3],
@@ -280,3 +375,35 @@ export const MONSTER_LIST = MONSTERS.map(([id, name, set, group]) => ({
   img: NAVI_BASE + "assets/web/fantasy/monsters/" + SET_FOLDER[set] + "/" + id + ".webp"
 }));
 export const MONSTER_BY_ID = Object.fromEntries(MONSTER_LIST.map(m => [m.id, m]));
+
+// 属性（カタログ fantasy.monsters.attributes。進化形・ラスエボは元の属性を受けつぐ）
+export const ATTRIBUTES = {
+  fire: { label: "火", color: "#EF553F" },
+  grass: { label: "草", color: "#48A85B" },
+  water: { label: "水", color: "#3999E8" },
+  wind: { label: "風", color: "#FFFFFF" },
+  light: { label: "光", color: "#E5B83E" },
+  dark: { label: "闇", color: "#493568" }
+};
+const BASE_ATTRIBUTE = { "happa-squirrel-leafy":"grass", "hinoko-ember-newt":"fire", "kinoko-apple-mushroom":"grass", "komorin-little-night-bat":"dark", "koro-golem-pebble-golem":"grass", "mofu-wolf-frost-pup":"water", "purun-little-magic-slime":"water", "yukimaru-snow-puff":"water", "acorn-leafy":"grass", "ember-frost-pup":"fire", "forest-puru":"grass", "moss-pebble-golem":"grass", "sakura-snow-puff":"grass", "sand-ember-newt":"fire", "snow-mushroom":"grass", "star-bat":"wind", "autumn-mushroom":"grass", "berry-leafy":"grass", "night-snow-puff":"dark", "rainy-bat":"water", "spring-moss-pup":"grass", "sunset-puru":"fire", "sunstone-golem":"light", "tidal-newt":"water", "mizutama-kappa":"water", "clover-mandragora":"grass", "coral-bubble-crab":"water", "lantern-firefly":"light", "thunder-spark-fox":"light", "moon-moth":"dark", "cloud-rain-rabbit":"water", "honeycomb-bee":"grass", "vine-chameleon":"grass", "pebble-ram":"grass", "ember-lantern-salamander":"fire", "dusk-feather-owl":"dark", "rainbow-shell-snail":"light", "puddle-mudling":"water", "shadow-crest-ferret":"dark", "bubblefin-frog":"water", "peach-puff-panda":"grass", "sprout-shell-turtle":"grass", "ribbon-tailed-mouse":"grass", "honeydrop-bear":"grass", "shadow-crest-lynx":"dark", "cobalt-blade-mantis":"grass", "stormhorn-kid":"light", "emberwing-raven":"fire", "frostfang-weasel":"water", "ironleaf-panther":"grass", "prism-tail-drake":"light", "thunderclaw-ram":"light", "duskblade-fox":"dark", "glacier-crest-hawk":"wind", "skyfin-shark":"water", "aurora-shell-lizard":"light", "whispering-mask-imp":"dark", "lantern-eye-moth":"light", "hollow-hat-scarecrow":"grass", "root-tangle-goblin":"grass", "pond-mirror-spirit":"water", "shadow-puppet-cat":"dark", "moonlit-wisp":"light", "candy-coral-slug":"water", "cogwheel-beetle":"grass", "paper-crane-spirit":"light", "mossy-porcupine":"grass", "violet-reef-seahorse":"water", "gearbit-mouse":"light", "steam-sprocket-mole":"light", "rivet-bloom-beetle":"grass", "hoshizora-penguin":"water", "sango-octopus":"water", "yume-kurage":"water", "kumo-whale":"wind", "matcha-tanuki":"grass", "haru-swallow":"wind", "biribiri-eel":"light", "yoru-glider":"dark", "nanahoshi-ladybug":"grass", "kuwagata-stag-beetle":"grass", "marshmallow-alpaca":"grass", "nami-seagull":"wind", "tanpopo-fluff-fairy":"grass", "hikari-butterfly":"light", "yousei-shrimp":"water", "kaze-cheetah":"wind", "sumi-squid":"water", "yume-koala":"grass", "kamonohashi-platypus":"water", "tane-hamster":"grass", "yuyake-flamingo":"fire", "taiyo-meerkat":"light", "onsen-capybara":"water", "korogari-armadillo":"grass", "aqua-slime-king":"water", "bakuretsu-boar":"fire", "crystal-golem":"light", "forest-horn-king":"grass", "thunder-griffon":"wind", "twilight-cat-mage":"dark", "autumn-horn-king":"grass", "berry-boar-king":"grass", "dawn-cat-mage":"light", "moon-crystal-golem":"dark", "solar-griffon-king":"light", "tide-slime-king":"water", "aurora-slime-king":"light", "dream-cat-mage":"dark", "moss-ruin-horn-king":"grass", "prism-crystal-golem":"light", "sky-ruin-griffon":"wind", "volcano-boar-king":"fire", "azure-sky-dragon":"wind", "flare-leo":"fire", "lumina-moon-phoenix":"fire", "crimson-inferno-dragon":"fire", "frost-crystal-lion":"water", "eclipse-shadow-phoenix":"dark", "noxstella-star-eater":"dark", "coral-tide-serpent":"water", "stormcloud-owl-king":"wind", "verdant-shell-titan":"grass", "amber-dune-scarab":"grass", "aurora-ice-moth":"light", "void-moon-wyvern":"dark", "abyssal-mirror-leviathan":"water", "gloomthorn-forest-titan":"grass", "nightveil-raven-king":"dark", "obsidian-comet-wyvern":"fire", "phantom-lantern-dragon":"light", "ironclock-colossus":"light", "magitech-gear-dragon":"light", "moon-rabbit-queen":"dark", "volcano-turtle-king":"fire", "aurora-sky-whale":"wind", "desert-sphinx":"fire", "ancient-treant":"grass", "storm-unicorn":"light", "frost-swan-queen":"water", "golden-kabuto-emperor":"grass", "abyss-kraken":"water", "clockwork-peacock":"light", "glacier-fox-queen":"water", "tempest-albatross-king":"wind", "magma-cerberus":"fire" };
+// 進化の系統: 通常ID -> [エボルID, ラスエボID]
+export const EVOLUTION = { "happa-squirrel-leafy":["happa-squirrel-leafy-evolved","happa-squirrel-leafy-lastevo"], "hinoko-ember-newt":["hinoko-ember-newt-evolved","hinoko-ember-newt-lastevo"], "kinoko-apple-mushroom":["kinoko-apple-mushroom-evolved","kinoko-apple-mushroom-lastevo"], "komorin-little-night-bat":["komorin-little-night-bat-evolved","komorin-little-night-bat-lastevo"], "koro-golem-pebble-golem":["koro-golem-pebble-golem-evolved","koro-golem-pebble-golem-lastevo"], "mofu-wolf-frost-pup":["mofu-wolf-frost-pup-evolved","mofu-wolf-frost-pup-lastevo"], "purun-little-magic-slime":["purun-little-magic-slime-evolved","purun-little-magic-slime-lastevo"], "yukimaru-snow-puff":["yukimaru-snow-puff-evolved","yukimaru-snow-puff-lastevo"], "acorn-leafy":["acorn-leafy-evolved","acorn-leafy-lastevo"], "ember-frost-pup":["ember-frost-pup-evolved","ember-frost-pup-lastevo"], "forest-puru":["forest-puru-evolved","forest-puru-lastevo"], "moss-pebble-golem":["moss-pebble-golem-evolved","moss-pebble-golem-lastevo"], "sakura-snow-puff":["sakura-snow-puff-evolved","sakura-snow-puff-lastevo"], "sand-ember-newt":["sand-ember-newt-evolved","sand-ember-newt-lastevo"], "snow-mushroom":["snow-mushroom-evolved","snow-mushroom-lastevo"], "star-bat":["star-bat-evolved","star-bat-lastevo"], "autumn-mushroom":["autumn-mushroom-evolved","autumn-mushroom-lastevo"], "berry-leafy":["berry-leafy-evolved","berry-leafy-lastevo"], "night-snow-puff":["night-snow-puff-evolved","night-snow-puff-lastevo"], "rainy-bat":["rainy-bat-evolved","rainy-bat-lastevo"], "spring-moss-pup":["spring-moss-pup-evolved","spring-moss-pup-lastevo"], "sunset-puru":["sunset-puru-evolved","sunset-puru-lastevo"], "sunstone-golem":["sunstone-golem-evolved","sunstone-golem-lastevo"], "tidal-newt":["tidal-newt-evolved","tidal-newt-lastevo"], "mizutama-kappa":["mizutama-kappa-evolved","mizutama-kappa-lastevo"], "clover-mandragora":["clover-mandragora-evolved","clover-mandragora-lastevo"], "coral-bubble-crab":["coral-bubble-crab-evolved","coral-bubble-crab-lastevo"], "lantern-firefly":["lantern-firefly-evolved","lantern-firefly-lastevo"], "thunder-spark-fox":["thunder-spark-fox-evolved","thunder-spark-fox-lastevo"], "moon-moth":["moon-moth-evolved","moon-moth-lastevo"], "cloud-rain-rabbit":["cloud-rain-rabbit-evolved","cloud-rain-rabbit-lastevo"], "honeycomb-bee":["honeycomb-bee-evolved","honeycomb-bee-lastevo"], "vine-chameleon":["vine-chameleon-evolved","vine-chameleon-lastevo"], "pebble-ram":["pebble-ram-evolved","pebble-ram-lastevo"], "ember-lantern-salamander":["ember-lantern-salamander-evolved","ember-lantern-salamander-lastevo"], "dusk-feather-owl":["dusk-feather-owl-evolved","dusk-feather-owl-lastevo"], "rainbow-shell-snail":["rainbow-shell-snail-evolved","rainbow-shell-snail-lastevo"], "puddle-mudling":["puddle-mudling-evolved","puddle-mudling-lastevo"], "shadow-crest-ferret":["shadow-crest-ferret-evolved","shadow-crest-ferret-lastevo"], "bubblefin-frog":["bubblefin-frog-evolved","bubblefin-frog-lastevo"], "peach-puff-panda":["peach-puff-panda-evolved","peach-puff-panda-lastevo"], "sprout-shell-turtle":["sprout-shell-turtle-evolved","sprout-shell-turtle-lastevo"], "ribbon-tailed-mouse":["ribbon-tailed-mouse-evolved","ribbon-tailed-mouse-lastevo"], "honeydrop-bear":["honeydrop-bear-evolved","honeydrop-bear-lastevo"], "shadow-crest-lynx":["shadow-crest-lynx-evolved","shadow-crest-lynx-lastevo"], "cobalt-blade-mantis":["cobalt-blade-mantis-evolved","cobalt-blade-mantis-lastevo"], "stormhorn-kid":["stormhorn-kid-evolved","stormhorn-kid-lastevo"], "emberwing-raven":["emberwing-raven-evolved","emberwing-raven-lastevo"], "frostfang-weasel":["frostfang-weasel-evolved","frostfang-weasel-lastevo"], "ironleaf-panther":["ironleaf-panther-evolved","ironleaf-panther-lastevo"], "prism-tail-drake":["prism-tail-drake-evolved","prism-tail-drake-lastevo"], "thunderclaw-ram":["thunderclaw-ram-evolved","thunderclaw-ram-lastevo"], "duskblade-fox":["duskblade-fox-evolved","duskblade-fox-lastevo"], "glacier-crest-hawk":["glacier-crest-hawk-evolved","glacier-crest-hawk-lastevo"], "skyfin-shark":["skyfin-shark-evolved","skyfin-shark-lastevo"], "aurora-shell-lizard":["aurora-shell-lizard-evolved","aurora-shell-lizard-lastevo"], "whispering-mask-imp":["whispering-mask-imp-evolved","whispering-mask-imp-lastevo"], "lantern-eye-moth":["lantern-eye-moth-evolved","lantern-eye-moth-lastevo"], "hollow-hat-scarecrow":["hollow-hat-scarecrow-evolved","hollow-hat-scarecrow-lastevo"], "root-tangle-goblin":["root-tangle-goblin-evolved","root-tangle-goblin-lastevo"], "pond-mirror-spirit":["pond-mirror-spirit-evolved","pond-mirror-spirit-lastevo"], "shadow-puppet-cat":["shadow-puppet-cat-evolved","shadow-puppet-cat-lastevo"], "moonlit-wisp":["moonlit-wisp-evolved","moonlit-wisp-lastevo"], "candy-coral-slug":["candy-coral-slug-evolved","candy-coral-slug-lastevo"], "cogwheel-beetle":["cogwheel-beetle-evolved","cogwheel-beetle-lastevo"], "paper-crane-spirit":["paper-crane-spirit-evolved","paper-crane-spirit-lastevo"], "mossy-porcupine":["mossy-porcupine-evolved","mossy-porcupine-lastevo"], "violet-reef-seahorse":["violet-reef-seahorse-evolved","violet-reef-seahorse-lastevo"], "gearbit-mouse":["gearbit-mouse-evolved","gearbit-mouse-lastevo"], "steam-sprocket-mole":["steam-sprocket-mole-evolved","steam-sprocket-mole-lastevo"], "rivet-bloom-beetle":["rivet-bloom-beetle-evolved","rivet-bloom-beetle-lastevo"], "hoshizora-penguin":["hoshizora-penguin-evolved","hoshizora-penguin-lastevo"], "sango-octopus":["sango-octopus-evolved","sango-octopus-lastevo"], "yume-kurage":["yume-kurage-evolved","yume-kurage-lastevo"], "kumo-whale":["kumo-whale-evolved","kumo-whale-lastevo"], "matcha-tanuki":["matcha-tanuki-evolved","matcha-tanuki-lastevo"], "haru-swallow":["haru-swallow-evolved","haru-swallow-lastevo"], "biribiri-eel":["biribiri-eel-evolved","biribiri-eel-lastevo"], "yoru-glider":["yoru-glider-evolved","yoru-glider-lastevo"], "nanahoshi-ladybug":["nanahoshi-ladybug-evolved","nanahoshi-ladybug-lastevo"], "kuwagata-stag-beetle":["kuwagata-stag-beetle-evolved","kuwagata-stag-beetle-lastevo"], "marshmallow-alpaca":["marshmallow-alpaca-evolved","marshmallow-alpaca-lastevo"], "nami-seagull":["nami-seagull-evolved","nami-seagull-lastevo"], "tanpopo-fluff-fairy":["tanpopo-fluff-fairy-evolved","tanpopo-fluff-fairy-lastevo"], "hikari-butterfly":["hikari-butterfly-evolved","hikari-butterfly-lastevo"], "yousei-shrimp":["yousei-shrimp-evolved","yousei-shrimp-lastevo"], "kaze-cheetah":["kaze-cheetah-evolved","kaze-cheetah-lastevo"], "sumi-squid":["sumi-squid-evolved","sumi-squid-lastevo"], "yume-koala":["yume-koala-evolved","yume-koala-lastevo"], "kamonohashi-platypus":["kamonohashi-platypus-evolved","kamonohashi-platypus-lastevo"], "tane-hamster":["tane-hamster-evolved","tane-hamster-lastevo"], "yuyake-flamingo":["yuyake-flamingo-evolved","yuyake-flamingo-lastevo"], "taiyo-meerkat":["taiyo-meerkat-evolved","taiyo-meerkat-lastevo"], "onsen-capybara":["onsen-capybara-evolved","onsen-capybara-lastevo"], "korogari-armadillo":["korogari-armadillo-evolved","korogari-armadillo-lastevo"] };
+export function baseIdOf(id) {
+  if (EVOLUTION[id]) return id;
+  for (const [base, forms] of Object.entries(EVOLUTION)) if (forms.includes(id)) return base;
+  return id;
+}
+export function attributeOf(id) { return BASE_ATTRIBUTE[baseIdOf(id)] || null; }
+// 相性: 火→草→水→風→火、光⇔闇。強いときだけ攻撃2倍（弱いときの半減はない）
+const STRONG_AGAINST = { fire: "grass", grass: "water", water: "wind", wind: "fire", light: "dark", dark: "light" };
+export function isStrongAgainst(attackerAttr, defenderAttr) {
+  return !!attackerAttr && STRONG_AGAINST[attackerAttr] === defenderAttr;
+}
+export const STAGE_LABELS = ["通常", "エボル", "ラスエボ"];
+export const STAGE_ATTACK = [2, 3, 4];
+export function partnerForm(baseId, stage) {
+  const forms = EVOLUTION[baseId];
+  if (!forms) return MONSTER_BY_ID[baseId] || null;
+  const id = stage === 2 ? forms[1] : stage === 1 ? forms[0] : baseId;
+  return MONSTER_BY_ID[id] || null;
+}

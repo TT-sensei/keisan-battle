@@ -47,6 +47,13 @@ export class Battle {
     this.questionStartedAt = null;
     // ナビキャラ特性（trait）: riku=バランス / sora=まもり / kai=ひらめき / saku=回復 / tsuki=スピード / nami=パワー
     this.trait = options.trait || "riku";
+    // 相棒ナビアン: 進化段階で攻撃力（通常2・エボル3・ラスエボ4）と必殺技のたまりやすさが変わる
+    this.partnerStage = Math.max(0, Math.min(2, Number(options.partnerStage) || 0));
+    this.partnerAttack = [2, 3, 4][this.partnerStage];
+    this.partnerAttr = options.partnerAttr || null;
+    this.enemyAttr = options.enemyAttr || null;
+    this.strong = !!options.strong; // 属性相性が強いときだけ攻撃2倍（弱いときの半減はない）
+    this.specialGain = (this.trait === "kai" ? 34 : 25) + (this.partnerStage === 2 ? 9 : 0);
     const difficulty = DIFFICULTY[options.difficulty] || DIFFICULTY.normal;
     this.enemyDamage = difficulty.enemyDamage;
     const level = Math.max(1, Math.min(5, Number(unit.level) || 1));
@@ -86,7 +93,10 @@ export class Battle {
       attackProgress: Math.max(0, Math.min(100,
         ((this.enemyAttackInterval - remainingMs) / this.enemyAttackInterval) * 100
       )),
-      enemyAttackCount: this.enemyAttackCount
+      enemyAttackCount: this.enemyAttackCount,
+      specialGain: this.specialGain,
+      partnerAttack: this.partnerAttack,
+      strong: this.strong
     };
   }
 
@@ -146,14 +156,14 @@ export class Battle {
       const elapsed = this.questionStartedAt === null ? Infinity : Date.now() - this.questionStartedAt;
       const speedBonus = this.enemyHp > 0 ? speedBonusDamage(elapsed, this.level) : 0;
       // 攻撃力は敵HPと最終的な勝敗に反映する。敵HPが0になっても、設定問題数までは続ける。
-      let damage = 7 + Math.min(5, this.combo) + (this.level - 1);
-      if (this.trait === "nami") damage = Math.round(damage * 1.25); // ナミ特性: パワー
+      let damage = this.partnerAttack * 3 + Math.min(4, this.combo) + (this.level - 1);
+      if (this.trait === "nami") damage = Math.round(damage * 1.15); // ナミ特性: パワー
       damage += speedBonus;
+      if (this.strong) damage *= 2; // 属性相性が強いときだけ2倍
       if (this.enemyHp > 0) this.enemyHp = Math.max(0, this.enemyHp - damage);
       else damage = 0;
       this.xp += 8 + Math.min(4, this.combo);
-      const specialGain = this.trait === "kai" ? 34 : 25; // カイ特性: 必殺技がたまりやすい
-      this.special = Math.min(100, this.special + specialGain);
+      this.special = Math.min(100, this.special + this.specialGain);
       let healed = 0;
       if (this.trait === "saku" && this.playerHp < this.playerMaxHp) { // サク特性: 正解で少し回復
         healed = Math.min(3, this.playerMaxHp - this.playerHp);
@@ -163,7 +173,7 @@ export class Battle {
       this.questionStartedAt = null;
       if (this.enemyHp <= 0 || this.playerHp <= 0) this.nextEnemyAttackAt = null;
       else this.resetEnemyAttackTimer();
-      let text = this.enemyHp <= 0 ? "正解！ 問題を続けよう！" : "正解！ " + damage + " ダメージ！";
+      let text = this.enemyHp <= 0 ? "正解！ 問題を続けよう！" : "正解！ " + damage + " ダメージ！" + (this.strong ? " 属性が強い！2倍！" : "");
       if (speedBonus >= 3) text = "⚡⚡ とてもすばやい正解！ " + damage + " ダメージ！";
       else if (speedBonus >= 2) text = "⚡ すばやい正解！ " + damage + " ダメージ！";
       else if (speedBonus >= 1) text = "はやい正解！ " + damage + " ダメージ！";
@@ -235,11 +245,11 @@ export class Battle {
   activateSpecial() {
     if (this.finished || this.special < 100 || this.enemyHp <= 0) return false;
     this.special = 0;
-    // 必殺技の威力も攻撃力見直しに合わせて 30 → 20（約2問分の正解に相当）
-    this.enemyHp = Math.max(0, this.enemyHp - 20);
+    const damage = this.partnerAttack * 8 * (this.strong ? 2 : 1);
+    this.enemyHp = Math.max(0, this.enemyHp - damage);
     if (this.enemyHp <= 0) this.nextEnemyAttackAt = null;
-    this.onFeedback({ kind: "special", text: "必殺技発動！ 20 ダメージ！" });
-    this.onUpdate({ type: "special", battle: this.snapshot(), damage: 20 });
+    this.onFeedback({ kind: "special", text: "必殺技発動！ " + damage + " ダメージ！" + (this.strong ? " 属性が強い！2倍！" : "") });
+    this.onUpdate({ type: "special", battle: this.snapshot(), damage });
     return true;
   }
 
