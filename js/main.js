@@ -170,13 +170,14 @@ function evolvePartner() {
   if (window.EduEffects) { try { window.EduEffects.confetti($("partner-panel"), 30); } catch (e) {} }
 }
 function partnerCandidates() {
-  // 属性ごとに3体ずつ、合計18体を提示する（95体全部だと迷うため）
+  // 属性ごとに3体ずつ、合計18体を提示する（117体全部だと迷うため）。
+  // 各属性の先頭2体と最後の1体で、新しく加わったナビアンも候補に入る
   const byAttr = {};
   MONSTER_LIST.filter(m => m.set === "zako").forEach(m => {
     const a = attributeOf(m.id);
     (byAttr[a] = byAttr[a] || []).push(m);
   });
-  return Object.keys(ATTRIBUTES).flatMap(a => (byAttr[a] || []).slice(0, 3));
+  return Object.keys(ATTRIBUTES).flatMap(a => { const list = byAttr[a] || []; return [...list.slice(0, 2), list[list.length - 1]].filter((m, i, arr) => m && arr.indexOf(m) === i); });
 }
 let partnerPicking = false;
 function renderPartnerPanel() {
@@ -269,7 +270,7 @@ function badgeList() {
     { icon: "👑", name: "全58単元クリア", desc: "58単元すべてクリアする（いま " + cleared + "単元）", got: cleared >= 58 },
     { icon: "📖", name: "図鑑50体", desc: "図鑑に50体登録する（いま " + dexN + "体）", got: dexN >= 50 },
     { icon: "📖", name: "図鑑150体", desc: "図鑑に150体登録する（いま " + dexN + "体）", got: dexN >= 150 },
-    { icon: "🏆", name: "図鑑336体", desc: "図鑑を全部集める（いま " + dexN + "体）", got: dexN >= 336 }
+    { icon: "🏆", name: "図鑑" + MONSTER_LIST.length + "体", desc: "図鑑を全部集める（いま " + dexN + "体）", got: dexN >= MONSTER_LIST.length }
   ];
 }
 function renderRecord() {
@@ -286,7 +287,7 @@ function renderRecord() {
     + "<div><b>" + todayCorrect + "</b><small>今日の正解（問）</small></div>"
     + "<div><b>" + (save.overcomeCount || 0) + "</b><small>克服した問題</small></div>"
     + "<div><b>" + clearedUnitCount() + " / 58</b><small>クリアした単元</small></div>"
-    + "<div><b>" + Object.keys(save.dex || {}).length + " / 336</b><small>図鑑の登録</small></div>"
+    + "<div><b>" + Object.keys(save.dex || {}).length + " / " + MONSTER_LIST.length + "</b><small>図鑑の登録</small></div>"
     + (firstTryTotals(save.sessions).rate !== null ? "<div><b>" + firstTryTotals(save.sessions).rate + "%</b><small>初回正答率（はじめに正解）</small></div>" : "")
     + "</div>"
     + (info
