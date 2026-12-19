@@ -34,8 +34,10 @@ export class Battle {
     this.enemyHp = this.enemyMaxHp;
     this.combo = 0;
     this.bestCombo = 0;
-    this.correct = 0;
-    this.answered = 0;
+    this.correct = 0; // 正解した問題数（各問題1回だけ）
+    this.answered = 0; // 入力した回答の総数
+    this.firstTryCorrect = 0; // 最初の回答で正解した問題数
+    this.currentQuestionWrong = false;
     this.mistakes = [];
     this.xp = 0;
     this.special = 0;
@@ -113,6 +115,7 @@ export class Battle {
     if (this.finished) return;
     this.question = question;
     this.wrongCount = 0;
+    this.currentQuestionWrong = false;
     this.questionStartedAt = Date.now();
     this.acceptingAnswer = true;
     this.onUpdate({ type: "question", battle: this.snapshot() });
@@ -150,6 +153,7 @@ export class Battle {
     if (isCorrect) {
       this.acceptingAnswer = false;
       this.correct++;
+      if (!this.currentQuestionWrong) this.firstTryCorrect++;
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       // スピードボーナス: 速く正確に解くほど強く打てる（遅くてもペナルティはない）
@@ -195,6 +199,7 @@ export class Battle {
     }
 
     this.combo = 0;
+    this.currentQuestionWrong = true;
     this.wrongCount++;
     const alreadyRecorded = this.mistakes.some(m =>
       m.unitId === this.question.unitId && m.display === this.question.display
@@ -270,11 +275,13 @@ export class Battle {
     this.finished = true;
     this.acceptingAnswer = false;
     this.clearTimers();
-    const accuracy = this.answered ? Math.round(this.correct / this.answered * 100) : 0;
+    const accuracy = this.maxRounds ? Math.round(this.firstTryCorrect / this.maxRounds * 100) : 0;
     this.onFinish({
       win,
       correct: this.correct,
       answered: this.answered,
+      firstTryCorrect: this.firstTryCorrect,
+      maxRounds: this.maxRounds,
       accuracy,
       bestCombo: this.bestCombo,
       xp: Math.round((this.xp + (win ? 20 : 5)) * this.xpRate),

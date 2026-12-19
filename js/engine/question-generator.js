@@ -90,15 +90,21 @@ function subtraction(config) {
 
 function missingAddend(config) {
   const c = config || {};
-  const missing = rand(c.min ?? 1, c.max ?? 10);
-  const known = rand(c.min ?? 1, c.max ?? 10);
-  const total = missing + known;
-  if (total > (c.maxTotal ?? 20)) return missingAddend(config);
-  return {
-    a: missing, b: known, operator: "+", answer: missing,
-    display: "□ + " + known + " = " + total,
-    explanation: total + " − " + known + " = " + missing + " です。"
-  };
+  const min = c.min ?? 1;
+  const max = c.max ?? 10;
+  const maxTotal = c.maxTotal ?? 20;
+  for (let attempt = 0; attempt < 5000; attempt++) {
+    const missing = rand(min, max);
+    const known = rand(min, max);
+    const total = missing + known;
+    if (total > maxTotal) continue;
+    return {
+      a: missing, b: known, operator: "+", answer: missing,
+      display: "□ + " + known + " = " + total,
+      explanation: total + " − " + known + " = " + missing + " です。"
+    };
+  }
+  throw new Error("この条件に合う□のたし算を作れませんでした。数の範囲を確認してください。");
 }
 
 function missingSubtrahend(config) {

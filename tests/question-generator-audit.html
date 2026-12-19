@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>計算バトル 出題エンジン診断</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#243247;line-height:1.6}
+h1{font-size:1.5rem}button{padding:10px 18px;border:0;border-radius:8px;background:#245b88;color:white;font-size:1rem}
+#summary{font-weight:700;margin:18px 0}.ok{color:#16734b}.ng{color:#b42318}
+table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f2f5f8}
+small{color:#586779}
+</style>
+</head>
+<body>
+<h1>出題エンジン診断</h1>
+<p>58単元それぞれについて問題を繰り返し生成し、生成失敗・答えの不整合・単元条件違反を確認します。</p>
+<p><label>各単元の生成回数 <input id="runs" type="number" min="10" max="5000" step="10" value="300"></label></p>
+<button id="run">診断を実行</button>
+<div id="summary" aria-live="polite">未実行</div>
+<table><thead><tr><th>単元</th><th>生成</th><th>判定</th><th>内容</th></tr></thead><tbody id="results"></tbody></table>
+<script type="module">
+import { OPERATIONS } from "../js/data/units.js";
+import { generateQuestion } from "../js/engine/question-generator.js";
+
+const units = Object.values(OPERATIONS).flatMap(op => op.units);
+const gcd = (a,b) => { while(b){[a,b]=[b,a%b]} return a; };
+const carry = (a,b) => {let c=0;while(a>0||b>0){const s=a%10+b%10+c;if(s>=10)return true;c=Math.floor(s/10);a=Math.floor(a/10);b=Math.floor(b/10)}return false;};
+const borrow = (a,b) => {let c=0,found=false;while(a>0||b>0){if(a%10-c<b%10){c=1;found=true}else c=0;a=Math.floor(a/10);b=Math.floor(b/10)}return found;};
+const near = (a,b) => Math.abs(a-b)<1e-8;
+function check(unit,q){
+  if(q.unitId!==unit.id) throw Error("単元IDが一致しません");
+  if(!q.display || !q.explanation) throw Error("問題文または解説が空です");
+  if(q.answerFormat==="pair"){
+    if(!Number.isFinite(q.answer)||!Number.isFinite(q.pairAnswer)||q.pairAnswer<=0) throw Error("分子・分母の答えが不正です");
+  } else if(!Number.isFinite(q.answer)) throw Error("答えが数値ではありません");
+  const c=unit.config||{};
+  const inRange=(v,min,max)=>v>=min&&v<=max;
+  switch(unit.generator){
+    case "addition":
+      if(q.answer!==q.a+q.b) throw Error("たし算の答えが不一致");
+      if(!inRange(q.a,c.minA??1,c.maxA??9999)||!inRange(q.b,c.minB??1,c.maxB??9999)) throw Error("たし算の数の範囲が不正");
+      if(c.carry!==undefined&&carry(q.a,q.b)!==c.carry) throw Error("くり上がり条件違反");
+      break;
+    case "subtraction":
+      if(q.a<q.b||q.answer!==q.a-q.b) throw Error("ひき算の答え・大小関係が不正");
+      if(!inRange(q.a,c.minA??10,c.maxA??9999)||!inRange(q.b,c.minB??1,c.maxB??9999)) throw Error("ひき算の数の範囲が不正");
+      if(c.borrow!==undefined&&borrow(q.a,q.b)!==c.borrow) throw Error("くり下がり条件違反");
+      break;
+    case "multiplication":
+      if(q.answer!==q.a*q.b) throw Error("かけ算の答えが不一致");
+      if(!inRange(q.a,c.minA??1,c.maxA??9999)||!inRange(q.b,c.minB??1,c.maxB??9)) throw Error("かけ算の数の範囲が不正");
+      break;
+    case "division":
+      if(q.b===0||q.a%q.b!==0||q.answer!==q.a/q.b) throw Error("わり切れるわり算の答えが不正");
+      if(!inRange(q.a,c.minDividend??2,c.maxDividend??9999)||!inRange(q.b,c.minDivisor??2,c.maxDivisor??9)||!inRange(q.answer,c.minQuotient??1,c.maxQuotient??9999)) throw Error("わり算の数の範囲が不正");
+      break;
+    case "divisionRemainder":
+      if(q.a!==q.b*q.answer+q.remainder||q.remainder<1||q.remainder>=q.b) throw Error("商・あまりが不正");
+      if(!inRange(q.b,c.minDivisor??2,c.maxDivisor??9)||!inRange(q.answer,c.minQuotient??2,c.maxQuotient??9)) throw Error("商・除数の範囲が不正");
+      break;
+    case "missingAddend":{
+      const total=Number(q.display.match(/= (\\d+)$/)?.[1]);
+      if(q.answer+q.b!==total||q.answer<c.min||q.answer>c.max||q.b<c.min||q.b>c.max||total>(c.maxTotal??20)) throw Error("□のたし算が不正");
+      break;
+    }
+    case "missingSubtrahend":{
+      const m=q.display.match(/^(\\d+) − □ = (\\d+)$/);
+      if(!m||Number(m[1])-q.answer!==Number(m[2])||q.answer<c.minMissing||q.answer>c.maxMissing||Number(m[2])<c.minResult||Number(m[2])>c.maxResult) throw Error("□のひき算が不正");
+      break;
+    }
+    case "missingFactor":{
+      const total=Number(q.display.match(/= (\\d+)$/)?.[1]);
+      if(q.answer*q.b!==total||q.answer<c.min||q.answer>c.max||q.b<c.min||q.b>c.max) throw Error("□のかけ算が不正");
+      break;
+    }
+    case "missingDivisor":{
+      const quotient=Number(q.display.match(/= (\\d+)$/)?.[1]);
+      if(q.a/q.answer!==quotient||q.answer<c.min||q.answer>c.max||q.answer===0) throw Error("□のわり算が不正");
+      break;
+    }
+    case "decimalAddition":
+    case "decimalSubtraction":
+    case "decimalMultiplication":
+    case "decimalDivision":{
+      const m=q.display.match(/^([\\d.]+)\\s*([+−×÷])\\s*([\\d.]+)$/);
+      if(!m) throw Error("小数の問題文を読み取れません");
+      const x=Number(m[1]),y=Number(m[3]);
+      const expected=m[2]==="+"?x+y:m[2]==="−"?x-y:m[2]==="×"?x*y:x/y;
+      if(!near(expected,q.answer)) throw Error("小数の答えと問題文が不一致");
+      if(unit.generator==="decimalSubtraction"&&q.answer<0) throw Error("小数のひき算が負の数");
+      break;
+    }
+    case "fractionAdd":
+    case "fractionSub":
+    case "fractionMul":
+    case "fractionDiv":
+    case "fractionMulInt":
+    case "fractionDivInt":{
+      const m=q.display.match(/^(\\d+)\\/(\\d+)\\s*([+−×÷])\\s*(?:(\\d+)\\/(\\d+)|(\\d+))$/);
+      if(!m) throw Error("分数の問題文を読み取れません");
+      const n1=+m[1],d1=+m[2],n2=m[4]?+m[4]:+m[6],d2=m[5]?+m[5]:1;
+      let n,d;
+      if(m[3]==="+"){n=n1*d2+n2*d1;d=d1*d2}
+      else if(m[3]==="−"){n=n1*d2-n2*d1;d=d1*d2}
+      else if(m[3]==="×"){n=n1*n2;d=d1*d2}
+      else {n=n1*d2;d=d1*n2}
+      const g=gcd(n,d);n/=g;d/=g;
+      if(n!==q.answer||d!==q.pairAnswer) throw Error("分数の答えが問題文と不一致");
+      if(c.sameDenominator&&d1!==d2) throw Error("同分母の条件違反");
+      if(c.sameDenominator===false&&d1===d2) throw Error("異分母の条件違反");
+      if(d1<(c.minDenominator??2)||d1>(c.maxDenominator??12)) throw Error("分母の範囲が不正");
+      if(m[4]&&(d2<(c.minDenominator??2)||d2>(c.maxDenominator??12))) throw Error("2つ目の分母の範囲が不正");
+      break;
+    }
+    default: throw Error("診断ルールが未設定の生成関数: "+unit.generator);
+  }
+}
+function run(){
+  const count=Math.max(10,Math.min(5000,Number(document.querySelector("#runs").value)||300));
+  const tbody=document.querySelector("#results");tbody.innerHTML="";
+  let passed=0,failed=0,total=0;
+  for(const unit of units){
+    let error="", unitSuccess=0;
+    try{for(let i=0;i<count;i++){const q=generateQuestion(unit);check(unit,q);total++;unitSuccess++;}}
+    catch(e){error=e.message||String(e);failed++;}
+    if(!error)passed++;
+    const tr=document.createElement("tr");
+    tr.innerHTML="<td></td><td>"+unitSuccess+"/"+count+"回</td><td class='"+(error?"ng":"ok")+"'>"+(error?"要確認":"OK")+"</td><td></td>";
+    tr.children[0].textContent=unit.title;tr.children[3].textContent=error||"条件・答えを確認";
+    tbody.append(tr);
+  }
+  document.querySelector("#summary").textContent=units.length+"単元 / "+total+"問を検査。合格 "+passed+"、要確認 "+failed;
+  document.querySelector("#summary").className=failed?"ng":"ok";
+}
+document.querySelector("#run").addEventListener("click",run);
+</script>
+</body>
+</html>

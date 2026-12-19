@@ -565,7 +565,7 @@ function finish(r) {
   if (r.win && state.currentEnemy) { const id = state.currentEnemy.id; save.dex[id] = (save.dex[id] || 0) + 1; }
   save.xp += r.xp;
   if (r.win) save.wins++;
-  save.sessions.push({ mode: "battle", unitId: r.unitId, win: r.win, correct: r.correct, answered: r.answered, accuracy: r.accuracy, duration: r.duration, at: Date.now() });
+  save.sessions.push({ mode: "battle", unitId: r.unitId, win: r.win, correct: r.correct, answered: r.answered, firstTryCorrect: r.firstTryCorrect, maxRounds: r.maxRounds, accuracy: r.accuracy, duration: r.duration, at: Date.now() });
   persist();
   $("resulticon").textContent = r.win ? "🏆" : "💪";
   $("resulttitle").textContent = r.win ? "クエストクリア！" : "もう少し！";
@@ -576,7 +576,7 @@ function finish(r) {
   else if (state.xpRate === 0.5) $("resultmessage").textContent += " この単元はレベルより易しいので、経験値は半分だよ。";
   const leveled = showLevelResult(beforeLevel);
   renderBondInfo(bondGained);
-  $("correct").textContent = r.correct + "/" + r.answered;
+  $("correct").textContent = r.correct + "/" + r.maxRounds;
   $("accuracy").textContent = r.accuracy + "%";
   $("earned").textContent = "+" + r.xp;
   $("bestcombo").textContent = r.bestCombo;
