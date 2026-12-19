@@ -156,7 +156,7 @@ function renderPartnerPanel() {
     const cands = partnerCandidates();
     panel.innerHTML = '<div class="partner-head"><b>🤝 相棒ナビアンを選ぼう</b><span>計算と特訓で「きずな」がたまって、エボル→ラスエボへ進化するよ。あとから替えられるよ。</span></div>'
       + '<div class="partner-cands">' + cands.map(m =>
-        '<button type="button" class="partner-cand" data-partner="' + m.id + '"><img src="' + m.img + '" alt=""><b>' + m.name + "</b>" + attrChip(attributeOf(m.id)) + "</button>").join("") + "</div>"
+        '<button type="button" class="partner-cand" data-partner="' + m.id + '"><img loading="lazy" decoding="async" src="' + m.img + '" alt=""><b>' + m.name + "</b>" + attrChip(attributeOf(m.id)) + "</button>").join("") + "</div>"
       + (info ? '<button type="button" class="plain" id="partner-pick-cancel">← 相棒にもどる</button>' : "");
     panel.querySelectorAll("[data-partner]").forEach(b => {
       b.onclick = () => {
@@ -173,7 +173,7 @@ function renderPartnerPanel() {
   const pct = info.nextBond ? Math.min(100, Math.round(info.bond / info.nextBond * 100)) : 100;
   const nextText = info.stage >= 2 ? "ラスエボになったよ！" : info.canEvolve ? "進化できるよ！" : "つぎの進化まで あと " + (info.nextBond - info.bond);
   panel.innerHTML = '<div class="partner-card">'
-    + '<img class="partner-img" src="' + info.form.img + '" alt="">'
+    + '<img class="partner-img" loading="lazy" decoding="async" src="' + info.form.img + '" alt="">'
     + '<div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
     + '<span class="partner-stage">' + STAGE_LABELS[info.stage] + "・こうげき " + info.attack + "</span></div>"
     + '<div class="bond-bar"><i style="width:' + pct + '%"></i></div>'
@@ -190,7 +190,7 @@ function renderBondInfo(gained) {
   if (!box) return;
   if (!info) { box.classList.add("hidden"); box.innerHTML = ""; return; }
   box.classList.remove("hidden");
-  box.innerHTML = '<img src="' + info.form.img + '" alt=""><span>相棒 <b>' + info.form.name + "</b>（" + STAGE_LABELS[info.stage] + "）"
+  box.innerHTML = '<img decoding="async" src="' + info.form.img + '" alt=""><span>相棒 <b>' + info.form.name + "</b>（" + STAGE_LABELS[info.stage] + "）"
     + (gained > 0 ? "　きずな +" + gained : "") + "　きずな " + info.bond
     + (info.nextBond ? " / " + info.nextBond : "") + "</span>"
     + (info.canEvolve ? '<button type="button" id="result-evolve" class="partner-evolve">✨ 進化する！</button>' : "");
@@ -240,7 +240,7 @@ function renderRecord() {
     + "<div><b>" + Object.keys(save.dex || {}).length + " / 336</b><small>図鑑の登録</small></div>"
     + "</div>"
     + (info
-      ? '<div class="partner-card"><img class="partner-img" src="' + info.form.img + '" alt=""><div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
+      ? '<div class="partner-card"><img class="partner-img" loading="lazy" decoding="async" src="' + info.form.img + '" alt=""><div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
         + '<span class="partner-stage">' + STAGE_LABELS[info.stage] + "・こうげき " + info.attack + "</span></div>"
         + "<small>きずな " + info.bond + (info.nextBond ? " / " + info.nextBond + "　つぎの進化まで あと " + Math.max(0, info.nextBond - info.bond) : "　ラスエボになったよ！") + "</small></div></div>"
       : '<p class="record-note">相棒ナビアンはまだ選んでいないよ。クエスト選択で選べるよ。</p>')
@@ -374,7 +374,7 @@ function renderChars() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "char" + (id === state.char ? " selected" : "");
-    b.innerHTML = "<img alt=\"\"><b></b><small></small>";
+    b.innerHTML = "<img loading=\"lazy\" decoding=\"async\" alt=\"\"><b></b><small></small>";
     b.querySelector("img").src = c.img;
     b.querySelector("b").textContent = c.name;
     b.querySelector("small").textContent = TRAITS[id] || "";
@@ -641,7 +641,7 @@ function start() {
   $("enemy-kind").innerHTML = (enemy.set === "boss" ? "ボスナビアン" : enemy.set === "last" ? "ラスエボ" : enemy.set === "evo" ? "エボル" : "ナビアン")
     + " " + attrChip(enemy.attr) + (strong ? ' <b class="strong-note">相棒の属性が強い！</b>' : "");
   $("partner-line").innerHTML = pInfo
-    ? '<img src="' + pInfo.form.img + '" alt=""><span>相棒 ' + pInfo.form.name + " " + attrChip(pInfo.attr) + "<br>" + STAGE_LABELS[pInfo.stage] + "・こうげき " + pInfo.attack + "</span>"
+    ? '<img decoding="async" src="' + pInfo.form.img + '" alt=""><span>相棒 ' + pInfo.form.name + " " + attrChip(pInfo.attr) + "<br>" + STAGE_LABELS[pInfo.stage] + "・こうげき " + pInfo.attack + "</span>"
     : "<span>相棒はまだ選んでいないよ</span>";
   const bg = BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)];
   $("b-main").style.backgroundImage = "url(" + bg.img + ")";
@@ -794,7 +794,7 @@ function finishTraining() {
 }
 
 // ===== 図鑑 =====
-let dexFilter = "all";
+let dexFilter = "zako";
 function renderDex() {
   const dex = save.dex || {};
   const registered = Object.keys(dex).length;
@@ -808,6 +808,7 @@ function renderDex() {
     d.className = "dex-cell" + (n ? "" : " unknown");
     const img = document.createElement("img");
     img.loading = "lazy";
+    img.decoding = "async";
     img.src = m.img;
     img.alt = "";
     const b = document.createElement("b");
@@ -919,7 +920,7 @@ window.addEventListener("keydown", e => {
 $("start").onclick = start;
 $("training-open").onclick = () => startTraining();
 $("training-empty-home").onclick = goHome;
-$("dex-open").onclick = () => { renderDex(); screen("dex"); };
+$("dex-open").onclick = () => { const banner = $("dex-banner"); if (!banner.getAttribute("src")) banner.src = GROUP_SCENES.standby; renderDex(); screen("dex"); };
 $("dex-back").onclick = () => screen("home");
 $("record-open").onclick = () => { renderRecord(); screen("record"); };
 $("record-back").onclick = () => screen("home");
@@ -953,7 +954,7 @@ guardImg($("player-img"), $("player-fallback"));
 guardImg($("enemy-img"), $("enemy-fallback"));
 guardImg($("hero-img"), null);
 guardImg($("dex-banner"), null);
-$("dex-banner").src = GROUP_SCENES.standby;
+// 図鑑バナーは図鑑を開いたときに読み込む（入口では非表示画面の画像を読まない）
 
 // ===== 入口のヒーロー（ファンタジーのアクション集合絵をランダム表示） =====
 // 絵は切り取らず、1枚のイラストとして全体を見せる（パネル右下に contain で全体表示）。
