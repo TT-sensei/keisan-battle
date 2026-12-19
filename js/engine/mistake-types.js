@@ -7,7 +7,8 @@ export const MISTAKE_TYPE_LABELS = {
   swap: "数字のならびの入れかえ",
   reduce: "約分していない",
   fracrule: "分数の計算のしかたのミス",
-  remainder: "商とあまりのミス",
+  remainder: "あまりのミス",
+  quotient: "商の立て方のミス",
   other: "そのほかの計算ミス"
 };
 
@@ -49,8 +50,10 @@ export function classifyMistake(question, value, second) {
   if (!question || !Number.isFinite(value)) return "other";
   const q = question, correct = q.answer;
 
-  // あまりのあるわり算は、商・あまりの型にまとめる
-  if (q.answerFormat === "remainder") return "remainder";
+  // あまりのあるわり算は、商が合っているかで分ける
+  if (q.answerFormat === "remainder") {
+    return value === correct ? "remainder" : "quotient";
+  }
 
   // 2欄入力（分数・比）
   if (q.answerFormat === "pair") {

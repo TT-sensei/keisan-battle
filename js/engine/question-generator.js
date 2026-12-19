@@ -608,12 +608,99 @@ function ratioSimplify(config) {
 
 const generators = { addition, subtraction, multiplication, division, divisionRemainder, missingAddend, missingSubtrahend, missingFactor, missingDivisor, decimalAddition, decimalSubtraction, decimalMultiplication, decimalDivision, average, commonMultiple, commonDivisor, sum, percentage, percentageRate, percentageBase, speed, fractionAdd, fractionSub, fractionMulInt, fractionDivInt, fractionMul, fractionDiv, proportion, algebraX, ratioSimplify };
 
+
+// ヒントは答えを含まない短い問いかけ。1回目の間違いで hint、2回目で stepHint、
+// それでも解けなければ答え入りの explanation を出す（ヒントと答えの分離）。
+export function questionHints(unit, q) {
+  const c = (unit && unit.config) || {};
+  const gen = unit && unit.generator;
+  switch (gen) {
+    case "addition":
+      if ((c.maxA ?? 9999) <= 10) return { hint: "10のまとまりを作れるかな？", stepHint: "片方の数を、10になるように分けてみよう。" };
+      if (c.carry === true) return { hint: "一の位から計算してみよう。くり上がりは十の位へいくよ。", stepHint: "位をそろえて、一の位どうしからたそう。10をこえたら、十の位に1くり上げるよ。" };
+      if (c.carry === false) return { hint: "一の位どうし、十の位どうしをたしてみよう。", stepHint: "位をそろえて、右の位から順にたしていこう。" };
+      return { hint: "一の位から計算してみよう。10をこえたらくり上がりだよ。", stepHint: "位をそろえて、右の位から順にたしていこう。" };
+    case "subtraction":
+      if ((c.maxA ?? 9999) <= 20) return { hint: "10のまとまりから引く形にできるかな？", stepHint: "引く数を分けて、まず10から引いてみよう。" };
+      if (c.borrow === true) return { hint: "一の位から計算してみよう。引けなかったら、十の位から1借りてくるよ。", stepHint: "位をそろえて右から引こう。借りてきたら、十の位が1へるのを忘れずに。" };
+      if (c.borrow === false) return { hint: "一の位どうし、十の位どうしを引いてみよう。", stepHint: "位をそろえて、右の位から順に引いていこう。" };
+      return { hint: "一の位から計算してみよう。引けなかったら、となりの位から借りてくるよ。", stepHint: "位をそろえて、右の位から順に引いていこう。" };
+    case "missingAddend":
+      return { hint: "□は、全部の数から分かっている数を引くと分かるよ。", stepHint: "全部の数から、見えている数を引いてみよう。" };
+    case "missingSubtrahend":
+      return { hint: "□は、はじめの数から残った数を引くと分かるよ。", stepHint: "はじめの数から、残った数を引いてみよう。" };
+    case "missingFactor":
+      return { hint: "九九の何の段か考えてみよう。", stepHint: "答えを、見えている数でわると□が分かるよ。" };
+    case "missingDivisor":
+      return { hint: "□は、わられる数を商でわると分かるよ。", stepHint: "わり算を逆向きに考えてみよう。" };
+    case "multiplication":
+      if ((c.maxA ?? 9999) <= 9) return { hint: "九九を思い出してみよう。何の段かな？", stepHint: "同じ数を何回たすか、数えてみよう。" };
+      if ((c.maxB ?? 9) >= 10) return { hint: "一の位から順にかけていこう。くり上がりを忘れずに。", stepHint: "かける数を一の位と十の位に分けて、順に計算しよう。" };
+      return { hint: "一の位から順にかけていこう。くり上がりを忘れずに。", stepHint: "位ごとに分けてかけて、くり上がりは次の位へいくよ。" };
+    case "division":
+      return { hint: "商を立てて、かけ算で確かめよう。", stepHint: "わる数に何をかけると、わられる数に近づくかな？" };
+    case "divisionRemainder":
+      return { hint: "商を立てたら、あまりがわる数より小さいか確かめよう。", stepHint: "わる数×商を引いた残りがあまりだよ。あまりはわる数より小さくなるよ。" };
+    case "decimalAddition":
+      return { hint: "小数点をそろえて、位を合わせて計算しよう。", stepHint: "小数点の位置をそろえて、整数のたし算と同じように計算しよう。" };
+    case "decimalSubtraction":
+      return { hint: "小数点をそろえて、位を合わせて計算しよう。", stepHint: "小数点の位置をそろえて、整数のひき算と同じように計算しよう。" };
+    case "decimalMultiplication":
+      return { hint: "小数点の位置は、かけたあとに決まるよ。", stepHint: "まず小数点をないものとしてかけ算して、あとで小数点の位置を決めよう。" };
+    case "decimalDivision":
+      if (c.mode === "decimal") return { hint: "商の小数点の位置に気をつけよう。", stepHint: "わられる数とわる数をどちらも10倍すると、整数のわり算になるよ。" };
+      return { hint: "商の小数点の位置に気をつけよう。", stepHint: "小数点の位置をそろえて、整数のわり算と同じように進めよう。" };
+    case "average":
+      return { hint: "平均は、合計を個数でわると分かるよ。", stepHint: "まず3つの数の合計を出してみよう。" };
+    case "commonMultiple":
+      return { hint: "両方の倍数を小さい順に書き出してみよう。", stepHint: "大きい方の数の倍数から調べると、早く見つかるよ。" };
+    case "commonDivisor":
+      return { hint: "両方をわり切れる数を探してみよう。", stepHint: "小さい方の数の約数から調べると、早く見つかるよ。" };
+    case "sum":
+      return { hint: "2つの数を先にたしてから、残りをたそう。", stepHint: "10や100のまとまりになる組み合わせはないかな？" };
+    case "percentage":
+      return { hint: "もとにする量の何%か考えよう。10%は10分の1だよ。", stepHint: "まず10%の大きさを出して、そこから考えてみよう。" };
+    case "percentageRate":
+      return { hint: "比べる量÷もとにする量で割合が出るよ。", stepHint: "割合に100をかけると%になるよ。" };
+    case "percentageBase":
+      return { hint: "%を小数に直して、わり算してみよう。", stepHint: "比べる量÷割合（小数）でもとにする量が分かるよ。" };
+    case "speed":
+      if (q && q.operator === "道のり") return { hint: "道のり＝速さ×時間だよ。", stepHint: "速さに時間をかけてみよう。" };
+      if (q && q.operator === "時間") return { hint: "時間＝道のり÷速さだよ。", stepHint: "道のりを速さでわってみよう。" };
+      return { hint: "速さ＝道のり÷時間だよ。", stepHint: "道のりを時間でわってみよう。" };
+    case "fractionAdd":
+      if (c.sameDenominator) return { hint: "分母はそのまま、分子どうしをたそう。", stepHint: "たしたあと、約分できるか確かめよう。" };
+      return { hint: "分母をそろえる（通分）と計算できるよ。", stepHint: "分母の最小公倍数を探してみよう。" };
+    case "fractionSub":
+      if (c.sameDenominator) return { hint: "分母はそのまま、分子どうしをひこう。", stepHint: "ひいたあと、約分できるか確かめよう。" };
+      return { hint: "分母をそろえる（通分）と計算できるよ。", stepHint: "分母の最小公倍数を探してみよう。" };
+    case "fractionMulInt":
+      return { hint: "分母はそのまま、分子に整数をかけよう。", stepHint: "かけたあと、約分できるか確かめよう。" };
+    case "fractionDivInt":
+      return { hint: "分子はそのまま、分母に整数をかけよう。", stepHint: "かけたあと、約分できるか確かめよう。" };
+    case "fractionMul":
+      return { hint: "分子どうし、分母どうしをかけよう。", stepHint: "かけたあと、約分できるか確かめよう。" };
+    case "fractionDiv":
+      return { hint: "わる数の分子と分母をひっくり返してかけよう。", stepHint: "ひっくり返したら、分子どうし・分母どうしをかけよう。" };
+    case "proportion":
+      return { hint: "xが1のときのyが、比例の定数だよ。", stepHint: "y＝定数×x の式に当てはめてみよう。" };
+    case "algebraX":
+      return { hint: "xだけを残すには、反対の計算をしよう。", stepHint: "両側に同じ計算をして、xだけにしてみよう。" };
+    case "ratioSimplify":
+      return { hint: "両方の数を、同じ数でわって簡単にしよう。", stepHint: "両方をわり切れる一番大きい数を探してみよう。" };
+    default:
+      return { hint: "問題をもう一度見て、どの計算か確かめよう。", stepHint: "位や単位をそろえて、順に計算してみよう。" };
+  }
+}
+
 export function generateQuestion(unit) {
   if (!unit || !generators[unit.generator]) {
     throw new Error("この単元の問題はまだ準備中です。");
   }
+  const question = generators[unit.generator](unit.config);
   return Object.assign(
-    generators[unit.generator](unit.config),
+    question,
+    questionHints(unit, question),
     {
       unitId: unit.id,
       unitTitle: unit.title,

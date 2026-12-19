@@ -1,7 +1,7 @@
 // ナビアン計算バトル: 画面と各機能の接続。
 // 問題・ルール・保存形式は js/data・js/engine・js/game のモジュールが担う。
 import { OPERATIONS, UNIT_BY_ID } from "./data/units.js";
-import { generateQuestion } from "./engine/question-generator.js";
+import { generateQuestion, questionHints } from "./engine/question-generator.js";
 import { Battle } from "./game/battle.js";
 import { CHARACTERS, BACKGROUNDS, MONSTER_LIST, MONSTER_BY_ID, ATTRIBUTES, EVOLUTION, STAGE_LABELS, STAGE_ATTACK, attributeOf, isStrongAgainst, partnerForm, poseImg, GROUP_SCENES, HERO_IMAGE } from "./data/monsters.js";
 import { startFurigana, stopFurigana } from "./furigana.js";
@@ -25,7 +25,8 @@ const TRAITS = {
 };
 
 // ===== 設定（従来と共通のキー・形式） =====
-let settings = { count: 10, difficulty: "normal", sound: true, furigana: true };
+// 初期選択は「やさしい」。保存済みの設定がある端末ではそちらを優先する
+let settings = { count: 10, difficulty: "easy", sound: true, furigana: true };
 try {
   const s = JSON.parse(localStorage.getItem("keisanBattleSettings") || "{}");
   if ([5, 10, 15, 20].includes(s.count)) settings.count = s.count;
@@ -199,6 +200,19 @@ function renderBondInfo(gained) {
 }
 
 // ===== バッジ（努力・達成型のみ） =====
+// 初回正答率の集計。firstTryCorrect/maxRounds のあるセッションはそれを使い、
+// 旧セッションは従来の correct/answered で代用する（表示を壊さないため）
+function firstTryTotals(sessions) {
+  let first = 0, total = 0;
+  (sessions || []).forEach(x => {
+    if (Number.isFinite(x.firstTryCorrect) && Number.isFinite(x.maxRounds) && x.maxRounds > 0) {
+      first += x.firstTryCorrect; total += x.maxRounds;
+    } else if (Number.isFinite(x.correct) && Number.isFinite(x.answered) && x.answered > 0) {
+      first += x.correct; total += x.answered;
+    }
+  });
+  return { first, total, rate: total ? Math.round(first / total * 100) : null };
+}
 function clearedUnitCount() {
   return new Set((save.sessions || []).filter(x => x.mode === "battle" && x.win).map(x => x.unitId)).size;
 }
@@ -238,6 +252,7 @@ function renderRecord() {
     + "<div><b>" + (save.overcomeCount || 0) + "</b><small>克服した問題</small></div>"
     + "<div><b>" + clearedUnitCount() + " / 58</b><small>クリアした単元</small></div>"
     + "<div><b>" + Object.keys(save.dex || {}).length + " / 336</b><small>図鑑の登録</small></div>"
+    + (firstTryTotals(save.sessions).rate !== null ? "<div><b>" + firstTryTotals(save.sessions).rate + "%</b><small>初回正答率（はじめに正解）</small></div>" : "")
     + "</div>"
     + (info
       ? '<div class="partner-card"><img class="partner-img" loading="lazy" decoding="async" src="' + info.form.img + '" alt=""><div class="partner-main"><div class="partner-name"><b>相棒 ' + info.form.name + "</b>" + attrChip(info.attr)
@@ -347,14 +362,12 @@ function renderUnits() {
     const b = document.createElement("button");
     b.type = "button";
     const records = save.sessions.filter(x => x.mode === "battle" && x.unitId === u.id);
-    const answered = records.reduce((n, x) => n + (x.answered || 0), 0);
-    const correct = records.reduce((n, x) => n + (x.correct || 0), 0);
-    const rate = answered ? Math.round(correct / answered * 100) : 0;
+    const rate = firstTryTotals(records).rate ?? 0;
     const cleared = records.some(x => x.win);
     b.className = "unit" + (u.id === state.unit ? " selected" : "");
     b.setAttribute("aria-pressed", String(u.id === state.unit));
     b.disabled = u.generator === "future";
-    b.innerHTML = "<span class=\"unit-sym\"></span><span class=\"unit-texts\"><b>" + (u.id === recId ? "⭐ つぎはこれ！ " : "") + u.title + "</b><small>" + u.detail + " · " + u.grade.map(g => "小" + g).join("・") + "</small><small>" + (records.length ? ("挑戦 " + records.length + "回 · 正答率 " + rate + "%" + (cleared ? " · ✓ クリア" : "")) : "まだ挑戦していないよ") + "</small>" + xpRateNote(u.level) + "</span>" + (cleared ? "<span class=\"unit-stamp\">★ クリア！</span>" : "");
+    b.innerHTML = "<span class=\"unit-sym\"></span><span class=\"unit-texts\"><b>" + (u.id === recId ? "⭐ つぎはこれ！ " : "") + u.title + "</b><small>" + u.detail + " · " + u.grade.map(g => "小" + g).join("・") + "</small><small>" + (records.length ? ("挑戦 " + records.length + "回 · 初回正答率 " + rate + "%" + (cleared ? " · ✓ クリア" : "")) : "まだ挑戦していないよ") + "</small>" + xpRateNote(u.level) + "</span>" + (cleared ? "<span class=\"unit-stamp\">★ クリア！</span>" : "");
     const symEl = b.querySelector(".unit-sym");
     symEl.textContent = meta.symbol;
     if (meta.symbol.length > 1) symEl.style.fontSize = "30px";
@@ -504,6 +517,14 @@ function shakeQuestion() {
   setTimeout(() => card.classList.remove("question-card-shake"), 260);
 }
 
+// 同じセッションの中で同じ問題が重ならないよう、表示文字列を覚えて生成し直す
+function generateUnique(unit, seen) {
+  let q = generateQuestion(unit);
+  for (let i = 0; i < 50 && seen.has(q.display); i++) q = generateQuestion(unit);
+  seen.add(q.display);
+  return q;
+}
+
 // ===== バトル進行（Battle クラスは js/game/battle.js） =====
 function render(event) {
   const b = event.battle;
@@ -523,7 +544,8 @@ function render(event) {
   $("special-use").disabled = b.special < 100 || state.battle.finished || b.enemyHp <= 0;
   $("attack-clock").classList.toggle("hidden", b.playerHp <= 0 || b.enemyHp <= 0);
   if (event.type === "question-needed") {
-    state.battle.setQuestion(generateQuestion(UNIT_BY_ID[state.unit]));
+    if (!state.seenDisplays) state.seenDisplays = new Set();
+    state.battle.setQuestion(generateUnique(UNIT_BY_ID[state.unit], state.seenDisplays));
     return;
   }
   if (event.type === "question") {
@@ -590,7 +612,7 @@ function finish(r) {
     fillRichText(s, m.display + " = " + (m.answerText || m.answer));
     d.append(s);
     if (m.explanation) { const ex = document.createElement("small"); fillRichText(ex, m.explanation); d.append(ex); }
-    if (m.type && MISTAKE_TYPE_LABELS[m.type]) { const tp = document.createElement("small"); tp.className = "mistake-type"; tp.textContent = "ミスの型：" + MISTAKE_TYPE_LABELS[m.type]; d.append(tp); }
+    if (m.type && MISTAKE_TYPE_LABELS[m.type]) { const tp = document.createElement("small"); tp.className = "mistake-type"; tp.textContent = "考えられるミス：" + MISTAKE_TYPE_LABELS[m.type] + "かも"; d.append(tp); }
     $("mistakelist").append(d);
   });
   const nextBtn = $("next-unit");
@@ -618,6 +640,7 @@ function finish(r) {
 }
 
 function start() {
+  state.seenDisplays = new Set();
   state.mode = "battle";
   state.training = null;
   state.battle = null;
@@ -654,7 +677,7 @@ function start() {
     unit,
     onUpdate: render,
     onFinish: finish,
-    onFeedback: f => feedback(f.hint ? f.text + " ヒント：" + f.hint : f.text),
+    onFeedback: f => feedback(f.hint ? f.text + " " + (f.hintLabel || "ヒント") + "：" + f.hint : f.text),
     options: { maxRounds: settings.count, difficulty: settings.difficulty, trait: state.char, enemyMaxHp: enemy.hp, playerMaxHp: levelInfo(save.xp).maxHp, xpRate: xpRateFor(unit.level),
       partnerStage: pInfo ? pInfo.stage : 0, partnerAttr: pInfo ? pInfo.attr : null, enemyAttr: enemy.attr, strong }
   });
@@ -668,10 +691,12 @@ function mistakeToQuestion(m) {
   const fmt = m.answerFormat || (m.answerText && m.answerText.indexOf("あまり") >= 0 ? "remainder" : null);
   let remainder = (m.remainder ?? null);
   if (fmt === "remainder" && remainder === null && m.answerText) { const mm = /あまり\s*(\d+)/.exec(m.answerText); if (mm) remainder = Number(mm[1]); }
-  return { display: m.display, answer: m.answer, answerText: m.answerText || null, answerFormat: fmt, remainder, pairAnswer: (m.pairAnswer ?? null), pairLabels: m.pairLabels || null, explanation: m.explanation || null, unitId: m.unitId, unitTitle: m.unitTitle, type: m.type || null, fromRecord: true };
+  const q = { display: m.display, answer: m.answer, answerText: m.answerText || null, answerFormat: fmt, remainder, pairAnswer: (m.pairAnswer ?? null), pairLabels: m.pairLabels || null, explanation: m.explanation || null, hint: m.hint || null, stepHint: m.stepHint || null, unitId: m.unitId, unitTitle: m.unitTitle, type: m.type || null, fromRecord: true };
+  if (!q.hint) { const h = questionHints(UNIT_BY_ID[m.unitId], q); q.hint = h.hint; q.stepHint = h.stepHint; }
+  return q;
 }
 function questionToMistake(q, type) {
-  return { type: type || q.type || null, display: q.display, answer: q.answer, answerText: q.answerText || (q.answerFormat === "remainder" ? q.answer + " あまり " + q.remainder : null), answerFormat: q.answerFormat || null, remainder: q.remainder ?? null, pairAnswer: q.pairAnswer ?? null, pairLabels: q.pairLabels || null, explanation: q.explanation || null, unitId: q.unitId, unitTitle: q.unitTitle };
+  return { type: type || q.type || null, display: q.display, answer: q.answer, answerText: q.answerText || (q.answerFormat === "remainder" ? q.answer + " あまり " + q.remainder : null), answerFormat: q.answerFormat || null, remainder: q.remainder ?? null, pairAnswer: q.pairAnswer ?? null, pairLabels: q.pairLabels || null, explanation: q.explanation || null, hint: q.hint || null, stepHint: q.stepHint || null, unitId: q.unitId, unitTitle: q.unitTitle };
 }
 function startTraining(targetIds) {
   const ids = (targetIds || [...new Set(save.mistakes.map(m => m.unitId))]).filter(id => UNIT_BY_ID[id] && UNIT_BY_ID[id].generator !== "future");
@@ -694,9 +719,11 @@ function startTraining(targetIds) {
   $("battle").classList.remove("is-empty");
   $("training-empty").classList.add("hidden");
   // 特訓は、記録した「間違えた問題そのもの」から出す。足りない分は単元の新しい問題で補う
-  const queue = save.mistakes.filter(m => ids.includes(m.unitId)).map(mistakeToQuestion);
+  const seenQueue = new Set();
+  const queue = save.mistakes.filter(m => ids.includes(m.unitId)).map(mistakeToQuestion)
+    .filter(q => { if (seenQueue.has(q.display)) return false; seenQueue.add(q.display); return true; });
   for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
-  state.training = { targetUnitIds: ids, queue, solved: 0, answered: 0, maxQuestions: 10, current: null, currentUnitId: null, startedAt: Date.now() };
+  state.training = { targetUnitIds: ids, queue, solved: 0, answered: 0, firstTryCorrect: 0, wrongCount: 0, seenDisplays: new Set(), maxQuestions: 10, current: null, currentUnitId: null, startedAt: Date.now() };
   $("round").textContent = "正解 0 / 10";
   $("combo").textContent = "✦ 特訓中";
   $("progressbar").style.width = "0%";
@@ -710,12 +737,13 @@ function nextTrainingQuestion() {
   const t = state.training;
   if (!t) return;
   let q, unitId;
-  if (t.queue && t.queue.length) { q = t.queue.shift(); unitId = q.unitId; }
-  else { unitId = t.targetUnitIds[Math.floor(Math.random() * t.targetUnitIds.length)]; q = generateQuestion(UNIT_BY_ID[unitId]); }
+  if (t.queue && t.queue.length) { q = t.queue.shift(); unitId = q.unitId; t.seenDisplays.add(q.display); }
+  else { unitId = t.targetUnitIds[Math.floor(Math.random() * t.targetUnitIds.length)]; q = generateUnique(UNIT_BY_ID[unitId], t.seenDisplays); }
   t.current = q;
+  t.wrongCount = 0;
   t.currentUnitId = unitId;
   setupAnswerFields(q);
-  if (q.fromRecord && q.type && MISTAKE_TYPE_LABELS[q.type]) feedback("まえのミスは「" + MISTAKE_TYPE_LABELS[q.type] + "」。気をつけて解こう！");
+  if (q.fromRecord && q.type && MISTAKE_TYPE_LABELS[q.type]) feedback("まえは「" + MISTAKE_TYPE_LABELS[q.type] + "」だったかも。気をつけて解こう！");
   setRichText($("question"), q.display + " = ?");
   $("round").textContent = "正解 " + t.solved + " / " + t.maxQuestions;
   $("progressbar").style.width = (t.solved / t.maxQuestions * 100) + "%";
@@ -733,6 +761,7 @@ function submitTraining() {
     : (Number(state.answer) === t.current.answer);
   if (ok) {
     playSound("correct");
+    if (t.wrongCount === 0) t.firstTryCorrect++;
     t.solved++;
     if (t.current.fromRecord) {
       const beforeCount = save.mistakes.length;
@@ -749,8 +778,15 @@ function submitTraining() {
     setTimeout(() => { if (state.mode === "training") nextTrainingQuestion(); }, 350);
   } else {
     playSound("wrong");
+    t.wrongCount++;
     recordTrainingMistake(t.current);
-    feedback(t.current.explanation ? ("もう一度！ ヒント：" + t.current.explanation) : "もう一度！ 問題はそのまま。ゆっくり考えよう。");
+    // ヒントは段階表示：1回目は問いかけ、2回目は過程の一歩目、それでも解けなければ答え入りの解説
+    const staged = t.wrongCount === 1
+      ? { text: t.current.hint, label: "ヒント" }
+      : t.wrongCount === 2
+        ? { text: t.current.stepHint || t.current.hint, label: "ヒント" }
+        : { text: t.current.explanation, label: "こたえの解説" };
+    feedback(staged.text ? ("もう一度！ " + staged.label + "：" + staged.text) : "もう一度！ 問題はそのまま。ゆっくり考えよう。");
     $("answer").textContent = "もう一度"; $("answer2").textContent = "?";
     state.answer = ""; state.answer2 = "";
     setActiveField(1);
@@ -761,11 +797,11 @@ function submitTraining() {
 function finishTraining() {
   const t = state.training;
   if (!t) return;
-  const accuracy = t.answered ? Math.round(t.solved / t.answered * 100) : 0;
+  const accuracy = t.maxQuestions ? Math.round((t.firstTryCorrect || 0) / t.maxQuestions * 100) : 0;
   const beforeLevel = levelOf(save.xp);
   const xp = t.solved * 2;
   save.xp += xp;
-  save.sessions.push({ mode: "training", unitId: "mixed-training", correct: t.solved, answered: t.answered, accuracy, duration: Math.round((Date.now() - t.startedAt) / 1000), at: Date.now() });
+  save.sessions.push({ mode: "training", unitId: "mixed-training", correct: t.solved, answered: t.answered, firstTryCorrect: t.firstTryCorrect || 0, maxRounds: t.maxQuestions, accuracy, duration: Math.round((Date.now() - t.startedAt) / 1000), at: Date.now() });
   persist();
   $("resulticon").textContent = "✦";
   $("resulttitle").textContent = "特訓終了！";

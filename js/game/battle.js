@@ -217,16 +217,25 @@ export class Battle {
         pairAnswer: this.question.pairAnswer ?? null,
         pairLabels: this.question.pairLabels || null,
         explanation: this.question.explanation || null,
+        hint: this.question.hint || null,
+        stepHint: this.question.stepHint || null,
         unitId: this.question.unitId,
         unitTitle: this.question.unitTitle,
         type: classifyMistake(this.question, value, twoField ? Number(remainderRaw) : undefined)
       });
     }
-    // 2回間違えたら、解説をヒントとして出す（進行は止めない）
+    // ヒントは段階表示：1回目は短い問いかけ、2回目は過程の一歩目、
+    // それでも解けなければ答え入りの解説（進行は止めない）
+    const staged = this.wrongCount === 1
+      ? { hint: this.question.hint || null, hintLabel: "ヒント" }
+      : this.wrongCount === 2
+        ? { hint: this.question.stepHint || this.question.hint || null, hintLabel: "ヒント" }
+        : { hint: this.question.explanation || null, hintLabel: "こたえの解説" };
     this.onFeedback({
       kind: "miss",
       text: "ちがうよ。もう一度考えてみよう！",
-      hint: this.wrongCount >= 2 ? (this.question.explanation || null) : null
+      hint: staged.hint,
+      hintLabel: staged.hintLabel
     });
     this.onUpdate({ type: "wrong", battle: this.snapshot() });
     return { accepted: true, correct: false };
@@ -239,10 +248,12 @@ export class Battle {
     this.special = Math.max(0, this.special - 10);
     let damage = this.enemyDamage;
     if (this.trait === "sora") damage = Math.max(1, Math.round(damage * 0.7)); // ソラ特性: まもり
-    this.playerHp = Math.max(0, this.playerHp - damage);
+    // じっくり考える子が負け確定にならないよう、敵の攻撃ではHPを1未満にしない
+    const heldOn = this.playerHp - damage < 1;
+    this.playerHp = Math.max(1, this.playerHp - damage);
     if (this.playerHp <= 0) this.nextEnemyAttackAt = null;
     else this.resetEnemyAttackTimer();
-    this.onFeedback({ kind: "enemy", text: "ナビアンの攻撃！ " + damage + " ダメージ" });
+    this.onFeedback({ kind: "enemy", text: "ナビアンの攻撃！ " + damage + " ダメージ" + (heldOn ? " HP1で踏ん張った！" : "") });
     this.onUpdate({ type: "cpu", battle: this.snapshot(), damage });
     // HPが0になっても、設定した問題数までは挑戦を続ける。
   }
