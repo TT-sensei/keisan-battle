@@ -522,3 +522,11 @@ body.on-home .dex-screen{flex:none}
 @media (orientation:portrait){
   .col-enemy .fighter-img{object-position:center}
 }
+
+/* ===== 相棒を下に小さく・主人公を少し左へ（2026-12-23） ===== */
+.partner-fighter{right:0;bottom:0;width:40%;height:44%}
+.col-player .fighter-img-wrap:has(.partner-fighter:not(.hidden)) .fighter-img{transform:translateX(-12%)}
+@media (orientation:portrait){
+  .partner-fighter{width:44%;height:48%}
+  .col-player .fighter-img-wrap:has(.partner-fighter:not(.hidden)) .fighter-img{transform:translateX(-8%)}
+}
