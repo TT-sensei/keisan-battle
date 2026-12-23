@@ -523,10 +523,12 @@ body.on-home .dex-screen{flex:none}
   .col-enemy .fighter-img{object-position:center}
 }
 
-/* ===== 相棒を下に小さく・主人公を少し左へ（2026-12-23） ===== */
-.partner-fighter{right:0;bottom:0;width:40%;height:44%}
-.col-player .fighter-img-wrap:has(.partner-fighter:not(.hidden)) .fighter-img{transform:translateX(-12%)}
+/* ===== 相棒と縦に並べる：上にナビキャラ・下にナビアン（2026-12-23） =====
+   相棒は敵の5分の3ほどの大きさで下中央に置き、ナビキャラは少し小さくして上へ。
+   相棒の頭がナビキャラの腰〜胸あたりに重なる縦の構図にする。 */
+.partner-fighter{left:20%;right:auto;bottom:0;width:60%;height:62%}
+.col-player .fighter-img-wrap:has(.partner-fighter:not(.hidden)) .fighter-img{transform:translateY(-7%) scale(.92)}
 @media (orientation:portrait){
-  .partner-fighter{width:44%;height:48%}
-  .col-player .fighter-img-wrap:has(.partner-fighter:not(.hidden)) .fighter-img{transform:translateX(-8%)}
+  .partner-fighter{left:20%;width:60%;height:62%}
+  .col-player .fighter-img-wrap:has(.partner-fighter:not(.hidden)) .fighter-img{transform:translateY(-7%) scale(.92)}
 }
